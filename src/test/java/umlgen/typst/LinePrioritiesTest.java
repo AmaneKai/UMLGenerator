@@ -26,6 +26,19 @@ class LinePrioritiesTest {
                 LinePriorities.of(relations));
     }
 
+    @Test
+    void onlyLinesThatConnectNothingNewAreSpare() {
+        List<Relation> relations = List.of(
+                relation(Relation.Kind.ASSOCIATION, "Shop", "Order"),
+                relation(Relation.Kind.ASSOCIATION, "Order", "Item"),
+                relation(Relation.Kind.DEPENDENCY, "Shop", "Item"),
+                relation(Relation.Kind.INHERITANCE, "Book", "Item"));
+
+        // Without the first and third line nothing leads to the shop, so the first one stays.
+        assertEquals(List.of(2), LinePriorities.spare(relations, List.of(0, 2)));
+        assertEquals(List.of(), LinePriorities.spare(relations, List.of(3)));
+    }
+
     private static Relation relation(Relation.Kind kind, String from, String to) {
         return new Relation(kind, new ClassId(from), new ClassId(to),
                 kind.holdsOther() ? Multiplicity.ONE : null);

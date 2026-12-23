@@ -21,6 +21,8 @@ class CrossingFreeDrawing {
     private static final int RELATIONS_TIMES_TRIES = 480;
     /** Up to this many are moved at once. Of more, only half, since the rest may fit after that. */
     private static final int FEW = 4;
+    /** With at most this part of the lines missing, the rest is kept as it is. */
+    private static final double NEARLY_DONE = 0.05;
 
     private final List<ClassModel> classes;
     private final RandomStarts starts;
@@ -37,7 +39,7 @@ class CrossingFreeDrawing {
 
     /** The most readable of several drawings. */
     static Drawing of(ClassDiagram diagram) {
-        return IntStream.range(0, tries(diagram.relations().size()))
+        return IntStream.range(0, tries(diagram.relations().size())).parallel()
                 .mapToObj(attempt -> new RandomStarts(attempt * STARTS, STARTS))
                 .map(starts -> new CrossingFreeDrawing(diagram, starts).draw())
                 .min(Comparator.comparingDouble(Drawing::score))
@@ -54,8 +56,21 @@ class CrossingFreeDrawing {
             List<LinePriority> priorities = LinePriorities.of(drawn);
             RoutingAttempt attempt = CrossingFreeLayout.layout(input(), priorities, starts);
             if (attempt.isComplete()) return new Drawing(drawn, written, attempt.layout());
-            // Always at least one, so this ends when no lines are left at the latest.
-            write(selectToWrite(attempt.missing(), priorities));
+
+            // Always writes at least one, so this ends when no lines are left at the latest.
+            List<Integer> missing = attempt.missing();
+            List<Integer> spare = LinePriorities.spare(drawn, missing);
+            boolean isNearlyDone = missing.size() <= Math.max(FEW, drawn.size() * NEARLY_DONE);
+            if (!isNearlyDone || spare.size() < missing.size()) {
+                write(selectToWrite(missing, spare, priorities));
+                continue;
+            }
+
+            // All others fit already, so the boxes can stay about where they are.
+            write(spare);
+            RoutingAttempt finished = CrossingFreeLayout.layoutNear(
+                    input(), LinePriorities.of(drawn), attempt.layout());
+            if (finished.isComplete()) return new Drawing(drawn, written, finished.layout());
         }
     }
 
@@ -66,9 +81,8 @@ class CrossingFreeDrawing {
                 drawn.stream().map(relation -> new RelationLine(relation).line()).toList());
     }
 
-    private List<Integer> selectToWrite(List<Integer> missing, List<LinePriority> priorities) {
-        List<Integer> spare = missing.stream()
-                .filter(line -> isMinor(priorities.get(line))).toList();
+    private List<Integer> selectToWrite(List<Integer> missing, List<Integer> spare,
+                                        List<LinePriority> priorities) {
         // The last ones are the least important and the longest.
         if (spare.size() > FEW) return spare.subList(spare.size() / 2, spare.size());
         if (!spare.isEmpty()) return spare;
@@ -80,10 +94,6 @@ class CrossingFreeDrawing {
                 .limit(missing.size())
                 .toList();
         return others.isEmpty() ? missing : others;
-    }
-
-    private static boolean isMinor(LinePriority priority) {
-        return priority.compareTo(LinePriority.MAJOR) > 0;
     }
 
     private void write(List<Integer> lines) {
