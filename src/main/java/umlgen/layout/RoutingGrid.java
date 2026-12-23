@@ -84,24 +84,8 @@ class RoutingGrid {
         return nearBox[cell];
     }
 
-    /** Whether a line in the same or the opposite direction runs here. */
-    boolean hasParallelLine(int cell, Heading heading) {
-        return (heading.isHorizontal() ? horizontal : vertical)[cell];
-    }
-
-    boolean hasCrossingLine(int cell, Heading heading) {
-        return (heading.isHorizontal() ? vertical : horizontal)[cell];
-    }
-
     boolean hasLine(int cell) {
         return horizontal[cell] || vertical[cell];
-    }
-
-    /** Whether a parallel line runs right next to this cell, which has to be on the page. */
-    boolean isBesideLine(int cell, Heading heading) {
-        int sideways = heading.isHorizontal() ? columns : 1;
-        return hasParallelLine(cell - sideways, heading)
-                || hasParallelLine(cell + sideways, heading);
     }
 
     /** Whether there are no boxes, lines, arrowheads or texts here. */

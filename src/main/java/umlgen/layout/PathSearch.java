@@ -7,23 +7,19 @@ import lombok.*;
 /** Finds the best path between two boxes with an A* search over cells and headings. */
 @RequiredArgsConstructor
 class PathSearch {
-    /** Without crossings, a line may be this many times longer than the gap between its boxes. */
+    /** A line may be this many times longer than the gap between its boxes. */
     static final double MOST_DETOUR = 2;
     /** Added to that, since boxes close together may still need to go around something. */
     static final int EXTRA_LENGTH = 300;
 
-    // The cost of one step is 1.
+    private static final int STEP_COST = 1;
     private static final int BEND_COST = 4;
-    private static final int CROSSING_COST = 25;
-    /** Only used with crossings. Without them the lines are spread out enough already. */
-    private static final int BESIDE_LINE_COST = 1;
 
     private static final int UNREACHED = Integer.MAX_VALUE;
     private static final int NONE = -1;
     private static final Heading[] HEADINGS = Heading.values();
 
     private final RoutingGrid grid;
-    private final boolean mayCross;
 
     /** @param estimate the cost so far plus the least it can still take */
     private record Step(long estimate, int state, int cost) {}
@@ -33,16 +29,13 @@ class PathSearch {
         if (from.isEmpty() || to.isEmpty())
             return List.of();
 
-        if (!mayCross && !ReachabilityCheck.areConnected(grid, from, to))
+        if (!ReachabilityCheck.areConnected(grid, from, to))
             return List.of();
 
         return new Search(from, to, target, highestCost(gap)).run();
     }
 
     private double highestCost(double gap) {
-        if (mayCross)
-            return Double.MAX_VALUE;
-
         return (MOST_DETOUR * gap + EXTRA_LENGTH) / RoutingGrid.SPACING - 2 * Port.STUB;
     }
 
@@ -99,7 +92,7 @@ class PathSearch {
             int cell = cell(state);
             Heading current = heading(state);
             boolean bends = heading != current;
-            if (heading == current.opposite() || bends && grid.hasLine(cell))
+            if (heading == current.opposite())
                 return;
 
             int column = grid.column(cell) + heading.getDx();
@@ -108,10 +101,10 @@ class PathSearch {
                 return;
 
             int next = grid.cell(column, row);
-            if (!isFree(next, heading))
+            if (!isFree(next))
                 return;
 
-            int cost = costs[state] + stepCost(next, heading) + (bends ? BEND_COST : 0);
+            int cost = costs[state] + STEP_COST + (bends ? BEND_COST : 0);
             if (cost + leastCostFrom(next) > highestCost)
                 return;
 
@@ -155,19 +148,8 @@ class PathSearch {
         }
     }
 
-    private boolean isFree(int cell, Heading heading) {
-        if (grid.isNearBox(cell) || grid.hasParallelLine(cell, heading))
-            return false;
-
-        return mayCross || !grid.hasLine(cell);
-    }
-
-    private int stepCost(int cell, Heading heading) {
-        if (!mayCross)
-            return 1;
-
-        return 1 + (grid.hasCrossingLine(cell, heading) ? CROSSING_COST : 0)
-                + (grid.isBesideLine(cell, heading) ? BESIDE_LINE_COST : 0);
+    private boolean isFree(int cell) {
+        return !grid.isNearBox(cell) && !grid.hasLine(cell);
     }
 
     private int stubEnd(Port port) {

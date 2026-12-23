@@ -7,7 +7,7 @@ import java.util.*;
 import lombok.experimental.*;
 
 /**
- * Checks that nothing overlaps and nothing is diagonal. Written without the geometry of the layout
+ * Checks that nothing overlaps, crosses or is diagonal. Written without the geometry of the layout
  * code, so that a mistake there does not hide itself.
  */
 @UtilityClass
@@ -81,6 +81,8 @@ class DrawingRules {
             for (Rect otherPart : other) {
                 assertFalse(runTogether(part, otherPart),
                         context + ": lines on top of each other " + part + " " + otherPart);
+                assertFalse(overlap(part, otherPart),
+                        context + ": lines cross " + part + " " + otherPart);
             }
         }
     }

@@ -11,7 +11,6 @@ class PlacementRouter {
     private final BoxGraph graph;
     /** One for each line. */
     private final List<LinePriority> priorities;
-    private final boolean mayCross;
 
     RoutingAttempt route(Placement placement) {
         List<Rect> boxes = placement.boxes();
@@ -19,7 +18,7 @@ class PlacementRouter {
                 + PlacementFinder.PAGE_MARGIN;
         double height = boxes.stream().mapToDouble(Rect::bottom).max().orElse(0)
                 + PlacementFinder.PAGE_MARGIN;
-        LineRouter router = new LineRouter(new RoutingGrid(width, height, boxes), mayCross);
+        LineRouter router = new LineRouter(new RoutingGrid(width, height, boxes));
 
         List<Integer> missing = new ArrayList<>();
         Route[] routes = new Route[graph.lineCount()];
@@ -28,10 +27,6 @@ class PlacementRouter {
                     graph.line(line));
             if (routes[line] == null)
                 missing.add(line);
-
-            // With crossings allowed every line should fit, so this placement is of no use.
-            if (mayCross && !missing.isEmpty())
-                break;
         }
 
         Layout layout = new Layout(width, height, boxes, Arrays.asList(routes));

@@ -8,7 +8,9 @@ import lombok.experimental.*;
 @UtilityClass
 public class CrossingFreeLayout {
     /** Looser placements leave more room for lines, tighter ones make a smaller page. */
-    private static final List<Double> REST_DISTANCES = List.of(MagneticLayout.REST_DISTANCE, 240.0);
+    private static final List<Double> REST_DISTANCES = List.of(420.0, 240.0);
+    /** How many placements get their lines drawn, for each gap between boxes. */
+    private static final int ROUTED_PER_GAP = 4;
 
     /**
      * @param priorities one for each line
@@ -19,13 +21,13 @@ public class CrossingFreeLayout {
         if (priorities.size() != input.lines().size())
             throw new IllegalArgumentException("every line needs a priority");
 
-        BoxGraph graph = new BoxGraph(input, MagneticLayout.EDGE_SPACES.get(0));
+        BoxGraph graph = new BoxGraph(input);
         PlacementFinder finder = new PlacementFinder(graph);
-        PlacementRouter router = new PlacementRouter(graph, priorities, false);
+        PlacementRouter router = new PlacementRouter(graph, priorities);
         RandomStarts startsEach = starts.withCount(
                 Math.max(1, starts.count() / REST_DISTANCES.size()));
         List<Placement> placements = REST_DISTANCES.stream()
-                .map(rest -> finder.find(startsEach, MagneticLayout.ROUTED_PER_GAP, rest))
+                .map(rest -> finder.find(startsEach, ROUTED_PER_GAP, rest))
                 .flatMap(List::stream)
                 .toList();
 

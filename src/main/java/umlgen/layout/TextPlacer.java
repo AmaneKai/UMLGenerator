@@ -50,7 +50,7 @@ class TextPlacer {
     }
 
     /**
-     * On a straight part of the line that nothing crosses, as close to its middle as possible.
+     * On a straight part of the line, as close to its middle as possible.
      * Returns null if there is no room.
      *
      * @param endText text the label has to stay clear of, or null

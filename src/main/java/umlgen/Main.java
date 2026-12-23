@@ -53,8 +53,7 @@ public class Main {
         if (out.getParent() != null)
             Files.createDirectories(out.getParent());
 
-        Files.writeString(options.source(), TypstFormatter.format(shown,
-                options.getLayoutStyle(), options.getTheme()));
+        Files.writeString(options.source(), TypstFormatter.format(shown, options.getTheme()));
         if (!options.isTypstOnly())
             TypstCompiler.compile(options.source(), out);
 

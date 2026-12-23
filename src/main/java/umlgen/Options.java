@@ -6,7 +6,6 @@ import java.util.*;
 
 import lombok.*;
 
-import umlgen.layout.*;
 import umlgen.model.*;
 import umlgen.typst.*;
 
@@ -16,8 +15,7 @@ import umlgen.typst.*;
 class Options {
     static final String USAGE = """
             Usage: umlgen [--out FILE] [--classpath PATHS] [--dependencies key|all|none]
-                          [--package NAMES] [--hide-methods] [--dark]
-                          [--layout auto|layered|magnetic|no-crossings] <project>...
+                          [--package NAMES] [--hide-methods] [--dark] <project>...
 
               <project>          a compiled Gradle or Maven project folder, or a class directory
                                  or JAR
@@ -28,11 +26,10 @@ class Options {
                                  key leaves out those that other arrows already imply
               --package NAMES    only draw these packages, separated by ',', such as model,service
               --hide-methods     only draw fields
-              --layout           layered follows the arrows, magnetic groups related classes
-                                 (default: auto, which picks the better one)
-                                 no-crossings writes lines that would cross inside the class,
-                                 and takes a few minutes for big projects
               --dark             light lines and text on a dark page
+
+            Lines never cross. A relationship whose line does not fit is written inside the class
+            instead. Big projects can take a few minutes.
             """.formatted(File.pathSeparator);
 
     private static final Set<String> EXTENSIONS = Set.of("typ", "pdf", "svg", "png");
@@ -43,7 +40,6 @@ class Options {
     private final List<String> packages = new ArrayList<>();
     private Path out = Path.of("uml.pdf");
     private Dependencies dependencies = Dependencies.KEY;
-    private LayoutStyle layoutStyle = LayoutStyle.AUTO;
     private Theme theme = Theme.LIGHT;
     private boolean hideMethods = false;
     private boolean showHelp = false;
@@ -65,7 +61,6 @@ class Options {
             case "-h", "--help" -> showHelp = true;
             case "--dependencies" -> dependencies = parseDependencies(value(argument, remaining));
             case "--package" -> packages.addAll(List.of(value(argument, remaining).split(",")));
-            case "--layout" -> layoutStyle = parseLayoutStyle(value(argument, remaining));
             case "--hide-methods" -> hideMethods = true;
             case "--dark" -> theme = Theme.DARK;
             case "--out" -> out = Path.of(value(argument, remaining));
@@ -97,17 +92,6 @@ class Options {
             case "none" -> Dependencies.NONE;
             default -> throw new IllegalArgumentException(
                     "--dependencies must be key, all or none");
-        };
-    }
-
-    private static LayoutStyle parseLayoutStyle(String value) {
-        return switch (value) {
-            case "auto" -> LayoutStyle.AUTO;
-            case "layered" -> LayoutStyle.LAYERED;
-            case "magnetic" -> LayoutStyle.MAGNETIC;
-            case "no-crossings" -> LayoutStyle.NO_CROSSINGS;
-            default -> throw new IllegalArgumentException(
-                    "--layout must be auto, layered, magnetic or no-crossings");
         };
     }
 

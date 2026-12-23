@@ -3,8 +3,8 @@ package umlgen.layout;
 import java.util.*;
 
 /**
- * Finds a right-angled path for each line around boxes that are already in place. Lines never share
- * a stretch, and arrowheads and text get space of their own.
+ * Finds a right-angled path for each line around boxes that are already in place. Lines never touch
+ * each other, and arrowheads and text get space of their own.
  */
 class LineRouter {
     private static final int MOST_ATTEMPTS = 12;
@@ -16,14 +16,12 @@ class LineRouter {
     private static final double LOOP_MARGIN = 1;
 
     private final RoutingGrid grid;
-    private final boolean mayCross;
     private final PathSearch search;
     private final TextPlacer texts;
 
-    LineRouter(RoutingGrid grid, boolean mayCross) {
+    LineRouter(RoutingGrid grid) {
         this.grid = grid;
-        this.mayCross = mayCross;
-        this.search = new PathSearch(grid, mayCross);
+        this.search = new PathSearch(grid);
         this.texts = new TextPlacer(grid);
     }
 
@@ -136,6 +134,6 @@ class LineRouter {
             return false;
 
         // Another line may pass right at the end of the space for the arrowhead.
-        return mayCross || !grid.hasLine(stubEnd);
+        return !grid.hasLine(stubEnd);
     }
 }

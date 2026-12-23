@@ -25,7 +25,7 @@ class RelationLine {
 
     private final Relation relation;
 
-    /** Parents go above their children, and a class goes above the classes it holds or uses. */
+    /** Starts at the parent, or at the class that holds or uses the other one. */
     Line line() {
         Size label = label().isEmpty() ? null : textSize(label());
         Size end = relation.multiplicity() == null ? null
@@ -49,8 +49,7 @@ class RelationLine {
         return new Size(width, TEXT_HEIGHT);
     }
 
-    /** @param others the lines this one may have to jump over */
-    String typst(Route route, List<List<Point>> others) {
+    String typst(Route route) {
         List<Point> points = new ArrayList<>(route.points());
         // Drawn towards the parent, where the arrowhead goes.
         if (relation.kind().isToParent()) Collections.reverse(points);
@@ -58,7 +57,7 @@ class RelationLine {
         boolean isDashed = relation.kind() == Relation.Kind.IMPLEMENTATION
                 || relation.kind() == Relation.Kind.DEPENDENCY;
         String dash = isDashed ? "dashed: true, " : "";
-        return "#edge(" + dash + LinePath.of(points, others) + ")\n" + symbol(points)
+        return "#edge(" + dash + LinePath.of(points) + ")\n" + symbol(points)
                 + text(route.label(), label())
                 + text(route.end(), Objects.toString(relation.multiplicity(), ""));
     }

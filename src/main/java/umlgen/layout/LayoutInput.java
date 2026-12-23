@@ -15,7 +15,7 @@ public record LayoutInput(List<Box> boxes, List<Line> lines) {
         }
 
         for (Line line : lines) {
-            if (!ids.contains(line.above()) || !ids.contains(line.below()))
+            if (!ids.contains(line.from()) || !ids.contains(line.to()))
                 throw new IllegalArgumentException("no box for one end of " + line);
         }
     }

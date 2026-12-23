@@ -11,10 +11,6 @@ record Segment(Point start, Point end) {
         return Math.abs(start.y() - end.y()) < TOLERANCE;
     }
 
-    boolean isVertical() {
-        return Math.abs(start.x() - end.x()) < TOLERANCE;
-    }
-
     double length() {
         return Math.abs(start.x() - end.x()) + Math.abs(start.y() - end.y());
     }
@@ -33,19 +29,6 @@ record Segment(Point start, Point end) {
 
     double bottom() {
         return Math.max(start.y(), end.y());
-    }
-
-    /** Whether this horizontal segment crosses a vertical one. */
-    boolean crosses(Segment vertical) {
-        double x = vertical.start.x();
-        double y = start.y();
-        return isHorizontal() && vertical.isVertical()
-                && x > left() && x < right() && y > vertical.top() && y < vertical.bottom();
-    }
-
-    boolean runsThrough(Rect rect) {
-        return right() > rect.x() + TOLERANCE && left() < rect.right() - TOLERANCE
-                && bottom() > rect.y() + TOLERANCE && top() < rect.bottom() - TOLERANCE;
     }
 
     /** The space this far to both sides of the segment. */
