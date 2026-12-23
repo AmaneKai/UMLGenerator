@@ -45,6 +45,29 @@ class CompiledClassesTest {
     }
 
     @Test
+    void tellsHowToCompileWithoutABuildTool() throws IOException {
+        folder("src/shop");
+        file("src/shop/Cart.java");
+        assertTrue(messageFor(project).contains("javac"));
+    }
+
+    @Test
+    void findsClassesWhereverAnEditorPutThem() throws IOException {
+        Path app = folder("out/production/app");
+        Path name = Path.of(CompiledClasses.class.getName().replace('.', '/') + ".class");
+        for (Path root : List.of(app, folder("out/test/app"))) {
+            Files.createDirectories(root.resolve(name).getParent());
+            try (InputStream compiled = CompiledClasses.class
+                    .getResourceAsStream("CompiledClasses.class")) {
+                Files.copy(compiled, root.resolve(name));
+            }
+        }
+        file("out/production/app/Broken.class");
+
+        assertEquals(List.of(app), CompiledClasses.locate(project));
+    }
+
+    @Test
     void keepsClassDirectoriesAndJars() throws IOException {
         Path classes = folder("com/shop").getParent().getParent();
         assertEquals(List.of(classes), CompiledClasses.locate(classes));
