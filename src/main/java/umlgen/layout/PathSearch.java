@@ -2,10 +2,7 @@ package umlgen.layout;
 
 import java.util.*;
 
-import lombok.*;
-
 /** Finds the best path between two boxes with an A* search over cells and headings. */
-@RequiredArgsConstructor
 class PathSearch {
     /** A line may be this many times longer than the gap between its boxes. */
     static final double MOST_DETOUR = 2;
@@ -20,16 +17,26 @@ class PathSearch {
     private static final Heading[] HEADINGS = Heading.values();
 
     private final RoutingGrid grid;
+    // Kept for all searches, since clearing them each time is slow. An entry only counts if it was
+    // set in the current round.
+    private int[] costs;
+    private int[] previous;
+    private int[] rounds;
+    private int round = 0;
+    private final StepQueue open = new StepQueue();
+    private final ReachabilityCheck reachability;
 
-    /** @param estimate the cost so far plus the least it can still take */
-    private record Step(long estimate, int state, int cost) {}
+    PathSearch(RoutingGrid grid) {
+        this.grid = grid;
+        this.reachability = new ReachabilityCheck(grid);
+    }
 
     /** Returns no points if there is no path. */
     List<Point> find(List<Port> from, List<Port> to, double gap, Rect target) {
         if (from.isEmpty() || to.isEmpty())
             return List.of();
 
-        if (!ReachabilityCheck.areConnected(grid, from, to))
+        if (!reachability.areConnected(from, to))
             return List.of();
 
         return new Search(from, to, target, highestCost(gap)).run();
@@ -41,23 +48,17 @@ class PathSearch {
 
     /** The data of one search. A state is a cell together with the heading a line has there. */
     private class Search {
-        private final int[] costs;
-        private final int[] previous;
         private final Map<Integer, Port> starts = new HashMap<>();
         private final Map<Integer, Port> goals = new HashMap<>();
         /** A quick check that spares most cells the slower lookup in the goals. */
         private final BitSet goalCells = new BitSet();
-        private final PriorityQueue<Step> open =
-                new PriorityQueue<>(Comparator.comparingLong(Step::estimate));
         private final Rect target;
         private final double highestCost;
 
         Search(List<Port> from, List<Port> to, Rect target, double highestCost) {
             this.target = target;
             this.highestCost = highestCost;
-            costs = new int[Math.multiplyExact(grid.cellCount(), HEADINGS.length)];
-            previous = new int[costs.length];
-            Arrays.fill(costs, UNREACHED);
+            startRound();
             for (Port port : to) {
                 goalCells.set(stubEnd(port));
                 goals.put(state(stubEnd(port), port.out().opposite()), port);
@@ -72,9 +73,9 @@ class PathSearch {
 
         List<Point> run() {
             while (!open.isEmpty()) {
-                Step step = open.poll();
-                int state = step.state();
-                boolean isOutdated = step.cost() > costs[state];
+                int state = open.firstState();
+                boolean isOutdated = open.firstCost() > costOf(state);
+                open.removeFirst();
                 if (isOutdated)
                     continue;
 
@@ -109,14 +110,15 @@ class PathSearch {
                 return;
 
             int nextState = state(next, heading);
-            if (cost < costs[nextState])
+            if (cost < costOf(nextState))
                 reach(nextState, state, cost);
         }
 
         private void reach(int state, int from, int cost) {
             costs[state] = cost;
+            rounds[state] = round;
             previous[state] = from;
-            open.add(new Step((long) cost + leastCostFrom(cell(state)), state, cost));
+            open.add(cost + leastCostFrom(cell(state)), state, cost);
         }
 
         /** Never too high, so the first path that reaches a goal is the best one. */
@@ -146,6 +148,20 @@ class PathSearch {
             points.addFirst(starts.get(state).edge());
             return List.copyOf(points);
         }
+    }
+
+    private void startRound() {
+        if (costs == null) {
+            costs = new int[Math.multiplyExact(grid.cellCount(), HEADINGS.length)];
+            previous = new int[costs.length];
+            rounds = new int[costs.length];
+        }
+        open.clear();
+        round++;
+    }
+
+    private int costOf(int state) {
+        return rounds[state] == round ? costs[state] : UNREACHED;
     }
 
     private boolean isFree(int cell) {

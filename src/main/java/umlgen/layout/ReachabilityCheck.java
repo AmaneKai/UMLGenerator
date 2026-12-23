@@ -13,43 +13,71 @@ class ReachabilityCheck {
     private final RoutingGrid grid;
     private final Side start;
     private final Side end;
+    private int round = 0;
 
     /** The cells reached from one end, and those among them that still have to be continued. */
-    private record Side(BitSet reached, Deque<Integer> open) {
-        Side() {
-            this(new BitSet(), new ArrayDeque<>());
+    private class Side {
+        /** Kept for all checks. A cell only counts as reached if it was in the current round. */
+        private final int[] rounds;
+        /** Every cell is added at most once, so this never gets too small. */
+        private final int[] open;
+        private int next = 0;
+        private int count = 0;
+
+        Side(int cellCount) {
+            rounds = new int[cellCount];
+            open = new int[cellCount];
         }
 
         void reach(int cell) {
-            if (reached.get(cell))
+            if (hasReached(cell))
                 return;
 
-            reached.set(cell);
-            open.add(cell);
+            rounds[cell] = round;
+            open[count++] = cell;
+        }
+
+        void restart(List<Port> ports) {
+            next = 0;
+            count = 0;
+            ports.forEach(port -> reach(grid.cell(port.stubColumn(), port.stubRow())));
+        }
+
+        boolean hasReached(int cell) {
+            return rounds[cell] == round;
+        }
+
+        boolean isDone() {
+            return next == count;
+        }
+
+        boolean meets(Side other) {
+            for (int i = 0; i < count; i++) {
+                if (other.hasReached(open[i]))
+                    return true;
+            }
+            return false;
         }
     }
 
-    private ReachabilityCheck(RoutingGrid grid, List<Port> from, List<Port> to) {
+    ReachabilityCheck(RoutingGrid grid) {
         this.grid = grid;
-        this.start = side(from);
-        this.end = side(to);
+        this.start = new Side(grid.cellCount());
+        this.end = new Side(grid.cellCount());
     }
 
-    static boolean areConnected(RoutingGrid grid, List<Port> from, List<Port> to) {
-        return new ReachabilityCheck(grid, from, to).run();
-    }
-
-    private Side side(List<Port> ports) {
-        Side side = new Side();
-        ports.forEach(port -> side.reach(grid.cell(port.stubColumn(), port.stubRow())));
-        return side;
+    boolean areConnected(List<Port> from, List<Port> to) {
+        round++;
+        start.restart(from);
+        end.restart(to);
+        return run();
     }
 
     private boolean run() {
-        if (start.reached().intersects(end.reached()))
+        if (start.meets(end))
             return true;
 
-        while (!start.open().isEmpty() && !end.open().isEmpty()) {
+        while (!start.isDone() && !end.isDone()) {
             if (meetsWhenContinued(start, end) || meetsWhenContinued(end, start))
                 return true;
         }
@@ -59,7 +87,7 @@ class ReachabilityCheck {
 
     /** Reaches the cells around the next open one, and tells if the other side has been there. */
     private boolean meetsWhenContinued(Side side, Side other) {
-        int cell = side.open().remove();
+        int cell = side.open[side.next++];
         for (Heading heading : HEADINGS) {
             int column = grid.column(cell) + heading.getDx();
             int row = grid.row(cell) + heading.getDy();
@@ -67,7 +95,7 @@ class ReachabilityCheck {
                 continue;
 
             int next = grid.cell(column, row);
-            if (other.reached().get(next))
+            if (other.hasReached(next))
                 return true;
 
             if (!grid.isNearBox(next) && !grid.hasLine(next))
