@@ -4,7 +4,7 @@
 #let ink = black
 #let divider = luma(200)
 
-#set page(width: 980.00pt, height: 650.00pt, margin: 0pt, fill: paper)
+#set page(width: 970.00pt, height: 660.00pt, margin: 0pt, fill: paper)
 #set text(font: "Inter", size: 9pt, fill: ink, hyphenate: false)
 #set par(spacing: 0pt, leading: 0pt)
 #set underline(offset: 1.5pt, stroke: 0.5pt)
@@ -34,91 +34,91 @@
   width: w, height: 12pt, fill: paper, align(center + horizon, text(size: 7.5pt, body)),
 ))
 
-#edge(dashed: true, curve.move((500.00pt, 240.00pt)), curve.line((500.00pt, 160.00pt)))
-#shape((494.00pt, 171.00pt), (500.00pt, 160.00pt), (506.00pt, 171.00pt))
-#edge(curve.move((370.00pt, 260.00pt)), curve.line((290.00pt, 260.00pt)))
-#arrow((298.00pt, 264.50pt), (290.00pt, 260.00pt), (298.00pt, 255.50pt))
-#label(293.00pt, 268.00pt, 8.00pt, "1")
-#edge(curve.move((580.00pt, 350.00pt)), curve.line((660.00pt, 350.00pt)))
-#shape(fill: ink, (580.00pt, 350.00pt), (588.00pt, 354.50pt), (596.00pt, 350.00pt), (588.00pt, 345.50pt))
-#label(640.00pt, 358.00pt, 17.00pt, "0..*")
-#edge(curve.move((380.00pt, 160.00pt)), curve.line((380.00pt, 240.00pt)))
-#shape((386.00pt, 229.00pt), (380.00pt, 240.00pt), (374.00pt, 229.00pt))
-#label(363.50pt, 195.00pt, 33.00pt, "Extends")
-#edge(curve.move((240.00pt, 160.00pt)), curve.line((240.00pt, 240.00pt)))
-#arrow((244.50pt, 232.00pt), (240.00pt, 240.00pt), (235.50pt, 232.00pt))
-#label(248.00pt, 225.00pt, 8.00pt, "1")
-#edge(curve.move((80.00pt, 360.00pt)), curve.line((80.00pt, 440.00pt)))
-#arrow((84.50pt, 432.00pt), (80.00pt, 440.00pt), (75.50pt, 432.00pt))
-#label(88.00pt, 425.00pt, 8.00pt, "1")
-#edge(curve.move((290.00pt, 350.00pt)), curve.line((370.00pt, 350.00pt)))
-#shape((290.00pt, 350.00pt), (298.00pt, 354.50pt), (306.00pt, 350.00pt), (298.00pt, 345.50pt))
-#label(350.00pt, 358.00pt, 17.00pt, "0..*")
-#edge(curve.move((540.00pt, 490.00pt)), curve.line((540.00pt, 410.00pt)))
-#shape((534.00pt, 421.00pt), (540.00pt, 410.00pt), (546.00pt, 421.00pt))
-#label(523.50pt, 443.00pt, 33.00pt, "Extends")
-#edge(curve.move((710.00pt, 280.00pt)), curve.line((710.00pt, 200.00pt)))
-#arrow((705.50pt, 208.00pt), (710.00pt, 200.00pt), (714.50pt, 208.00pt))
-#label(718.00pt, 203.00pt, 8.00pt, "1")
-#edge(curve.move((770.00pt, 390.00pt)), curve.line((770.00pt, 460.00pt)))
-#arrow((774.50pt, 452.00pt), (770.00pt, 460.00pt), (765.50pt, 452.00pt))
-#label(778.00pt, 445.00pt, 8.00pt, "1")
-#edge(curve.move((920.00pt, 290.00pt)), curve.line((950.00pt, 290.00pt)), curve.line((950.00pt, 320.00pt)), curve.line((920.00pt, 320.00pt)))
-#arrow((928.00pt, 324.50pt), (920.00pt, 320.00pt), (928.00pt, 315.50pt))
-#label(923.00pt, 328.00pt, 17.00pt, "0..1")
-#edge(dashed: true, curve.move((620.00pt, 110.00pt)), curve.line((700.00pt, 110.00pt)))
-#arrow((692.00pt, 105.50pt), (700.00pt, 110.00pt), (692.00pt, 114.50pt))
-#label(653.00pt, 104.00pt, 18.00pt, "Use")
+#edge(dashed: true, curve.move((460.00pt, 410.00pt)), curve.line((460.00pt, 490.00pt)))
+#shape((466.00pt, 479.00pt), (460.00pt, 490.00pt), (454.00pt, 479.00pt))
+#edge(curve.move((610.00pt, 290.00pt)), curve.line((690.00pt, 290.00pt)))
+#arrow((682.00pt, 285.50pt), (690.00pt, 290.00pt), (682.00pt, 294.50pt))
+#label(679.00pt, 298.00pt, 8.00pt, "1")
+#edge(curve.move((400.00pt, 360.00pt)), curve.line((320.00pt, 360.00pt)))
+#shape(fill: ink, (400.00pt, 360.00pt), (392.00pt, 355.50pt), (384.00pt, 360.00pt), (392.00pt, 364.50pt))
+#label(323.00pt, 368.00pt, 17.00pt, "0..*")
+#edge(curve.move((600.00pt, 480.00pt)), curve.line((600.00pt, 410.00pt)))
+#shape((594.00pt, 421.00pt), (600.00pt, 410.00pt), (606.00pt, 421.00pt))
+#label(583.50pt, 438.00pt, 33.00pt, "Extends")
+#edge(curve.move((710.00pt, 480.00pt)), curve.line((710.00pt, 400.00pt)))
+#arrow((705.50pt, 408.00pt), (710.00pt, 400.00pt), (714.50pt, 408.00pt))
+#label(718.00pt, 403.00pt, 8.00pt, "1")
+#edge(curve.move((760.00pt, 280.00pt)), curve.line((760.00pt, 210.00pt)))
+#arrow((755.50pt, 218.00pt), (760.00pt, 210.00pt), (764.50pt, 218.00pt))
+#label(768.00pt, 213.00pt, 8.00pt, "1")
+#edge(curve.move((690.00pt, 340.00pt)), curve.line((610.00pt, 340.00pt)))
+#shape((690.00pt, 340.00pt), (682.00pt, 335.50pt), (674.00pt, 340.00pt), (682.00pt, 344.50pt))
+#label(613.00pt, 348.00pt, 17.00pt, "0..*")
+#edge(curve.move((560.00pt, 160.00pt)), curve.line((560.00pt, 240.00pt)))
+#shape((566.00pt, 229.00pt), (560.00pt, 240.00pt), (554.00pt, 229.00pt))
+#label(543.50pt, 195.00pt, 33.00pt, "Extends")
+#edge(curve.move((210.00pt, 380.00pt)), curve.line((210.00pt, 460.00pt)))
+#arrow((214.50pt, 452.00pt), (210.00pt, 460.00pt), (205.50pt, 452.00pt))
+#label(218.00pt, 445.00pt, 8.00pt, "1")
+#edge(curve.move((170.00pt, 270.00pt)), curve.line((170.00pt, 190.00pt)))
+#arrow((165.50pt, 198.00pt), (170.00pt, 190.00pt), (174.50pt, 198.00pt))
+#label(178.00pt, 193.00pt, 8.00pt, "1")
+#edge(curve.move((320.00pt, 280.00pt)), curve.line((350.00pt, 280.00pt)), curve.line((350.00pt, 310.00pt)), curve.line((320.00pt, 310.00pt)))
+#arrow((328.00pt, 314.50pt), (320.00pt, 310.00pt), (328.00pt, 305.50pt))
+#label(323.00pt, 318.00pt, 17.00pt, "0..1")
+#edge(dashed: true, curve.move((360.00pt, 510.00pt)), curve.line((280.00pt, 510.00pt)))
+#arrow((288.00pt, 514.50pt), (280.00pt, 510.00pt), (288.00pt, 505.50pt))
+#label(309.00pt, 504.00pt, 18.00pt, "Use")
 
-#class(370.00pt, 240.00pt, 210.00pt, 170.00pt,
+#class(400.00pt, 240.00pt, 210.00pt, 170.00pt,
   (title("Account<T extends Comparable<T>>", style: "italic"),),
   (row(underline("- count: int")), row("# id: T"), row("- owner: Customer"), row("- transactions: List<Transaction>"),),
   (row("# Account(id: T, owner: Customer)"), row(text(style: "italic", "+ fee(): Money")), row("+ pay(amount: Money): void"), row(underline("+ getCount(): int")),),
 )
 
-#class(160.00pt, 60.00pt, 230.00pt, 100.00pt,
+#class(590.00pt, 480.00pt, 230.00pt, 100.00pt,
   (title("BusinessAccount"),),
   (row("- accountant: Customer"),),
   (row("+ BusinessAccount(id: String, owner: Customer)"), row("+ fee(): Money"),),
 )
 
-#class(70.00pt, 240.00pt, 220.00pt, 120.00pt,
+#class(690.00pt, 280.00pt, 220.00pt, 120.00pt,
   (title("Customer"),),
   (row("- name: CustomerName"), row("- accounts: Map<String, List<Account<?>>>"),),
   (row("+ Customer()"), row("+ getName(): CustomerName"), row("+ setName(name: CustomerName): void"),),
 )
 
-#class(60.00pt, 440.00pt, 160.00pt, 90.00pt,
+#class(750.00pt, 120.00pt, 160.00pt, 90.00pt,
   (stereotype("«record»"), title("CustomerName"),),
   (row("- value: String"),),
   (row("+ CustomerName(value: String)"),),
 )
 
-#class(700.00pt, 60.00pt, 200.00pt, 140.00pt,
+#class(80.00pt, 460.00pt, 200.00pt, 140.00pt,
   (stereotype("«record»"), title("Money"),),
   (row("- cents: long"), row("- currency: Currency"),),
   (row("+ Money(cents: long, currency: Currency)"), row(underline("+ euros(cents: long): Money")), row("+ plus(other: Money): Money"),),
 )
 
-#class(470.00pt, 80.00pt, 150.00pt, 80.00pt,
+#class(360.00pt, 490.00pt, 150.00pt, 80.00pt,
   (stereotype("«interface»"), title("Payable"),),
   (),
   (row(text(style: "italic", "+ pay(amount: Money): void")),),
 )
 
-#class(360.00pt, 490.00pt, 230.00pt, 100.00pt,
+#class(390.00pt, 60.00pt, 230.00pt, 100.00pt,
   (title("SavingsAccount"),),
   (row("- rate: double"),),
   (row("+ SavingsAccount(id: Integer, owner: Customer)"), row("+ fee(): Money"),),
 )
 
-#class(660.00pt, 280.00pt, 260.00pt, 110.00pt,
+#class(60.00pt, 270.00pt, 260.00pt, 110.00pt,
   (title("Transaction"),),
   (row("- amount: Money"), row("- type: TransactionType"), row("- reverses: Optional<Transaction>"),),
   (row("+ Transaction(amount: Money, type: TransactionType)"),),
 )
 
-#class(760.00pt, 460.00pt, 110.00pt, 110.00pt,
+#class(110.00pt, 80.00pt, 110.00pt, 110.00pt,
   (stereotype("«enum»"), title("TransactionType"),),
   (row("+ DEPOSIT"), row("+ WITHDRAWAL"), row("+ REVERSAL"),),
   (),

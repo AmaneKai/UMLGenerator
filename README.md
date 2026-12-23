@@ -69,7 +69,7 @@ If it needs libraries, give them to `javac` with `-cp "libs/*"`, and to this too
 The `.typ` source is always written next to the output, **replacing any file with that name**.
 
 For a big project, start with `--package` or `--hide-methods`. The diagram is drawn several times
-to find the most readable one, so a big one can take a few minutes.
+to find the most readable one, so one with about a hundred classes can take a minute.
 
 ## Reading the Diagram
 
