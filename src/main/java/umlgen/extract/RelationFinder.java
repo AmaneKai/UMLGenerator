@@ -12,10 +12,10 @@ import umlgen.model.*;
 @UtilityClass
 class RelationFinder {
     /** Only finds relations to the known classes. */
-    static List<Relation> find(Class<?> source, Set<Class<?>> known) {
+    static List<Relation> find(Class<?> source, Set<Class<?>> known, KeptObjects kept) {
         BytecodeReferences.References references = BytecodeReferences.of(source);
         List<Relation> relations = new ArrayList<>(parents(source, known));
-        relations.addAll(held(source, known, references.created()));
+        relations.addAll(held(source, known, kept));
 
         // A stronger relationship already implies the class is used.
         Set<ClassId> related = relations.stream().map(Relation::to).collect(Collectors.toSet());
@@ -47,8 +47,10 @@ class RelationFinder {
     }
 
     /** Fields of the same type and multiplicity share one relation. */
-    private static List<Relation> held(Class<?> source, Set<Class<?>> known, Set<ClassId> created) {
-        Map<Class<?>, Set<Multiplicity>> held = new LinkedHashMap<>();
+    private static List<Relation> held(Class<?> source, Set<Class<?>> known,
+                                       KeptObjects kept) {
+        // For each class and multiplicity, whether the objects are also made here.
+        Map<Class<?>, Map<Multiplicity, Boolean>> held = new LinkedHashMap<>();
         for (Field field : source.getDeclaredFields()) {
             if (field.isSynthetic() || field.isEnumConstant())
                 continue;
@@ -56,26 +58,32 @@ class RelationFinder {
             Map<Class<?>, Multiplicity> targets = new LinkedHashMap<>();
             collectTargets(field.getGenericType(), Multiplicity.ONE, known, targets);
             targets.forEach((target, multiplicity) -> held
-                    .computeIfAbsent(target, key -> EnumSet.noneOf(Multiplicity.class))
-                    .add(multiplicity));
+                    .computeIfAbsent(target, key -> new EnumMap<>(Multiplicity.class))
+                    .merge(multiplicity, isMadeFor(field, target, multiplicity, kept),
+                            Boolean::logicalOr));
         }
 
         List<Relation> relations = new ArrayList<>();
-        held.forEach((target, multiplicities) -> {
-            boolean isCreated = created.contains(ClassId.of(target));
-            multiplicities.forEach(multiplicity -> relations.add(
-                    new Relation(kind(multiplicity, isCreated), ClassId.of(source),
-                            ClassId.of(target), multiplicity)));
-        });
-
+        held.forEach((target, multiplicities) -> multiplicities.forEach((multiplicity, isMade) ->
+                relations.add(new Relation(kind(multiplicity, isMade), ClassId.of(source),
+                        ClassId.of(target), multiplicity))));
         return relations;
     }
 
-    private static Relation.Kind kind(Multiplicity multiplicity, boolean isCreated) {
-        if (multiplicity != Multiplicity.MANY)
-            return Relation.Kind.ASSOCIATION;
+    private static boolean isMadeFor(Field field, Class<?> target, Multiplicity multiplicity,
+                                     KeptObjects kept) {
+        // A single object in a static field, such as a constant, is not part of any other object.
+        boolean isShared = Modifier.isStatic(field.getModifiers())
+                && multiplicity != Multiplicity.MANY;
+        return !isShared && kept.areMadeFor(field.getDeclaringClass(), field.getName(), target);
+    }
 
-        return isCreated ? Relation.Kind.COMPOSITION : Relation.Kind.AGGREGATION;
+    private static Relation.Kind kind(Multiplicity multiplicity, boolean isMadeHere) {
+        if (isMadeHere)
+            return Relation.Kind.COMPOSITION;
+
+        return multiplicity == Multiplicity.MANY ? Relation.Kind.AGGREGATION
+                : Relation.Kind.ASSOCIATION;
     }
 
     /** Finds the known classes a type mentions, so that {@code List<Order>} leads to Order. */

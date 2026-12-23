@@ -1,6 +1,5 @@
 package umlgen.extract;
 
-import java.io.*;
 import java.util.*;
 
 import lombok.experimental.*;
@@ -17,22 +16,15 @@ class BytecodeReferences {
 
     /**
      * @param mentioned every class mentioned
-     * @param created   the classes it makes instances of
      * @param methods   name and descriptor of each method, in source order
      */
-    record References(Set<ClassId> mentioned, Set<ClassId> created, List<String> methods) {}
+    record References(Set<ClassId> mentioned, List<String> methods) {}
 
     static References of(Class<?> source) {
-        References found = new References(new HashSet<>(), new HashSet<>(), new ArrayList<>());
-        String file = "/" + source.getName().replace('.', '/') + ".class";
-        try (InputStream in = source.getResourceAsStream(file)) {
-            if (in == null) return found;
-            ClassVisitor visitor = new UsesOnly(new Methods(found), new MentionCollector(found));
-            new ClassReader(in).accept(visitor, ClassReader.SKIP_DEBUG);
-        } catch (IOException | IllegalArgumentException e) {
-            System.err.println("warning: could not read what " + source.getName()
-                    + " uses (" + e + ")");
-        }
+        References found = new References(new HashSet<>(), new ArrayList<>());
+        ClassVisitor visitor = new UsesOnly(new Methods(found), new MentionCollector(found));
+        ClassFile.read(source)
+                .ifPresent(file -> file.accept(visitor, ClassReader.SKIP_DEBUG));
         return found;
     }
 
@@ -68,37 +60,8 @@ class BytecodeReferences {
         public MethodVisitor visitMethod(int access, String name, String descriptor,
                                          String signature, String[] exceptions) {
             found.methods().add(name + descriptor);
-            return new Creations(found);
-        }
-    }
-
-    private static class Creations extends MethodVisitor {
-        private final References found;
-
-        Creations(References found) {
-            super(ASM_VERSION);
-            this.found = found;
-        }
-
-        @Override
-        public void visitTypeInsn(int opcode, String type) {
-            if (opcode == Opcodes.NEW) found.created().add(classId(type));
-        }
-
-        @Override
-        public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrap,
-                                           Object... arguments) {
-            for (Object argument : arguments) {
-                if (isConstructor(argument)) {
-                    found.created().add(classId(((Handle) argument).getOwner()));
-                }
-            }
-        }
-
-        /** Whether this is a constructor reference, such as CartItem::new. */
-        private static boolean isConstructor(Object argument) {
-            return argument instanceof Handle handle
-                    && handle.getTag() == Opcodes.H_NEWINVOKESPECIAL;
+            // Has to exist, or the code inside the method is not looked at.
+            return new MethodVisitor(ASM_VERSION) {};
         }
     }
 

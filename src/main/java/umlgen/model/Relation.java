@@ -17,10 +17,12 @@ public record Relation(@NonNull Kind kind, @NonNull ClassId from, @NonNull Class
     }
 
     public enum Kind {
-        INHERITANCE, IMPLEMENTATION, ASSOCIATION,
-        /** Holds many of the other class, which are created elsewhere. */
+        INHERITANCE, IMPLEMENTATION,
+        /** Holds one of the other class, without being seen to create it. */
+        ASSOCIATION,
+        /** Holds many of the other class, without being seen to create them. */
         AGGREGATION,
-        /** Holds many of the other class and creates them itself. */
+        /** Holds one or many of the other class, which are created for it. */
         COMPOSITION,
         /** Uses the other class in a method, without holding it in a field. */
         DEPENDENCY;

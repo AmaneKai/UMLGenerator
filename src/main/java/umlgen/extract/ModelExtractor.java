@@ -17,6 +17,7 @@ public class ModelExtractor {
     /** Relations are only reported between classes in the given list. */
     public static ClassDiagram extract(List<Class<?>> classes) {
         Set<Class<?>> known = Set.copyOf(classes);
+        KeptObjects kept = new KeptObjects(known);
         Map<ClassId, ClassModel> models = new LinkedHashMap<>();
         List<Relation> relations = new ArrayList<>();
 
@@ -26,7 +27,7 @@ public class ModelExtractor {
 
             try {
                 ClassModel model = model(source);
-                relations.addAll(RelationFinder.find(source, known));
+                relations.addAll(RelationFinder.find(source, known, kept));
                 models.put(model.id(), model);
             } catch (LinkageError | TypeNotPresentException e) {
                 System.err.println("warning: skipped " + source.getName()

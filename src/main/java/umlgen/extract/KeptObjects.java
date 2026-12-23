@@ -1,0 +1,51 @@
+package umlgen.extract;
+
+import java.util.*;
+import java.util.stream.*;
+
+import org.objectweb.asm.tree.*;
+import org.objectweb.asm.tree.analysis.*;
+
+import umlgen.extract.Place.*;
+
+/**
+ * Finds which objects a class makes, or has made for it, and then keeps in its fields. Only what
+ * is seen to happen counts.
+ */
+class KeptObjects {
+    private final ObjectFlow flow = new ObjectFlow();
+    private final ProjectCode project;
+    /** By their names in class files. */
+    private final Map<String, Class<?>> known;
+
+    KeptObjects(Set<Class<?>> known) {
+        this.known = known.stream()
+                .collect(Collectors.toMap(KeptObjects::fileName, found -> found));
+        this.project = new ProjectCode(known);
+        this.project.classes().forEach(this::follow);
+    }
+
+    /** Whether new objects of the target class, or a subclass, end up in the field. */
+    boolean areMadeFor(Class<?> owner, String field, Class<?> target) {
+        ClassFamily family = new ClassFamily(project.withSubclasses(fileName(owner)));
+        return flow.createdIn(new InField(fileName(owner), field), family).stream()
+                .map(known::get)
+                .anyMatch(made -> made != null && target.isAssignableFrom(made));
+    }
+
+    private void follow(ClassNode source) {
+        for (MethodNode method : source.methods) {
+            try {
+                new Analyzer<>(new FlowInterpreter(project, source.name, method, flow))
+                        .analyze(source.name, method);
+            } catch (AnalyzerException e) {
+                System.err.println("warning: could not follow " + source.name + "."
+                        + method.name + " (" + e.getMessage() + ")");
+            }
+        }
+    }
+
+    private static String fileName(Class<?> source) {
+        return source.getName().replace('.', '/');
+    }
+}
