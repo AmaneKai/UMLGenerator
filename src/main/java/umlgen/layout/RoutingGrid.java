@@ -90,12 +90,43 @@ class RoutingGrid {
 
     /** Whether there are no boxes, lines, arrowheads or texts here. */
     boolean isClear(Rect rect) {
+        return isFreeOfBoxes(rect) && isUnused(rect);
+    }
+
+    /** Whether this is on the page and outside of all boxes, which never changes. */
+    boolean isFreeOfBoxes(Rect rect) {
         return rect.x() >= SPACING && rect.y() >= SPACING
                 && rect.right() <= (columns - 2) * SPACING && rect.bottom() <= (rows - 2) * SPACING
-                && boxes.stream().noneMatch(rect::overlaps)
-                && reserved.stream().noneMatch(rect::overlaps)
-                && cellsOnRows(rect).noneMatch(cell -> horizontal[cell])
-                && cellsOnColumns(rect).noneMatch(cell -> vertical[cell]);
+                && !overlapsAny(rect, boxes);
+    }
+
+    /** Whether there are no lines, arrowheads or texts here. Only for places on the page. */
+    boolean isUnused(Rect rect) {
+        return !isUsed(horizontal, cellBefore(rect.x()), cellAfter(rect.right()),
+                        cellAfter(rect.y()), cellBefore(rect.bottom()))
+                && !isUsed(vertical, cellAfter(rect.x()), cellBefore(rect.right()),
+                        cellBefore(rect.y()), cellAfter(rect.bottom()))
+                && !overlapsAny(rect, reserved);
+    }
+
+    // Plain loops instead of streams, since these run many millions of times.
+    private boolean isUsed(boolean[] lines, int firstColumn, int lastColumn, int firstRow,
+                           int lastRow) {
+        for (int row = firstRow; row <= lastRow; row++) {
+            for (int column = firstColumn; column <= lastColumn; column++) {
+                if (lines[cell(column, row)])
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean overlapsAny(Rect rect, List<Rect> others) {
+        for (int i = 0; i < others.size(); i++) {
+            if (rect.overlaps(others.get(i)))
+                return true;
+        }
+        return false;
     }
 
     /** Keeps later lines out of an arrowhead or text. */

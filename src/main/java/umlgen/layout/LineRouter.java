@@ -18,6 +18,7 @@ class LineRouter {
     private final RoutingGrid grid;
     private final PathSearch search;
     private final TextPlacer texts;
+    private final Map<Rect, List<Port>> usablePorts = new HashMap<>();
 
     LineRouter(RoutingGrid grid) {
         this.grid = grid;
@@ -103,8 +104,17 @@ class LineRouter {
                 port.row() + port.out().getDy() * steps);
     }
 
-    /** The places on the edge of a box with enough free space for an arrowhead. */
+    /**
+     * The places on the edge of a box with enough free space for an arrowhead. Space is never
+     * freed again, so what is unusable once does not have to be checked later.
+     */
     private List<Port> ports(Rect box) {
+        List<Port> usable = usablePorts.computeIfAbsent(box, this::portsWithSpace);
+        usable.removeIf(port -> !isUsable(port));
+        return new ArrayList<>(usable);
+    }
+
+    private List<Port> portsWithSpace(Rect box) {
         List<Port> ports = new ArrayList<>();
         int left = RoutingGrid.toCell(box.x());
         int right = RoutingGrid.toCell(box.right());
@@ -120,20 +130,18 @@ class LineRouter {
             ports.add(new Port(column, top, Heading.UP));
         }
 
-        ports.removeIf(port -> !isUsable(port));
+        // The end of the stub is only on the page if the rest is.
+        ports.removeIf(port -> !grid.isFreeOfBoxes(port.headSpace())
+                || grid.isNearBox(stubEnd(port)));
         return ports;
     }
 
     private boolean isUsable(Port port) {
-        // Checked first, since the end of the stub may be off the page.
-        if (!grid.isClear(port.headSpace()))
-            return false;
-
-        int stubEnd = grid.cell(port.stubColumn(), port.stubRow());
-        if (grid.isNearBox(stubEnd))
-            return false;
-
         // Another line may pass right at the end of the space for the arrowhead.
-        return !grid.hasLine(stubEnd);
+        return !grid.hasLine(stubEnd(port)) && grid.isUnused(port.headSpace());
+    }
+
+    private int stubEnd(Port port) {
+        return grid.cell(port.stubColumn(), port.stubRow());
     }
 }
