@@ -16,6 +16,12 @@ public record Route(List<Point> points, Rect label, Rect end) {
             throw new IllegalArgumentException("a line needs two ends: " + points);
     }
 
+    Route movedBy(Point way) {
+        return new Route(points.stream()
+                .map(point -> new Point(point.x() + way.x(), point.y() + way.y())).toList(),
+                label == null ? null : label.movedBy(way), end == null ? null : end.movedBy(way));
+    }
+
     static List<Segment> segments(List<Point> points) {
         return IntStream.range(1, points.size())
                 .mapToObj(i -> new Segment(points.get(i - 1), points.get(i)))

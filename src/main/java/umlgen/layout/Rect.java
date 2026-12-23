@@ -6,6 +6,10 @@ public record Rect(double x, double y, double width, double height) {
                 size.width(), size.height());
     }
 
+    Rect movedBy(Point way) {
+        return new Rect(x + way.x(), y + way.y(), width, height);
+    }
+
     double right() {
         return x + width;
     }

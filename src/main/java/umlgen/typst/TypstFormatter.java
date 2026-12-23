@@ -9,7 +9,7 @@ import umlgen.model.*;
 @UtilityClass
 public class TypstFormatter {
     public static String format(ClassDiagram diagram, Theme theme) {
-        Drawing drawing = CrossingFreeDrawing.of(diagram);
+        Drawing drawing = GroupedDrawing.of(diagram);
         Layout layout = drawing.layout();
         StringBuilder document = new StringBuilder(TypstTemplate.of(theme, layout));
         for (int i = 0; i < drawing.drawn().size(); i++) {
