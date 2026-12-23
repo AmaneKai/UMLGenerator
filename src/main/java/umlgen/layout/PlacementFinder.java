@@ -9,6 +9,7 @@ class PlacementFinder {
     static final List<Integer> GAPS = List.of(80, 110, 150);
     static final int PAGE_MARGIN = 60;
     private static final double PULL_STRENGTH = 0.003;
+    private static final double[] NEAR_STRENGTHS = {0, 0.0003, 0.001, 0.003};
     /** Added to the crossings, so that the page size also counts when there are few. */
     private static final int BASE_CROSSINGS = 20;
 
@@ -27,6 +28,15 @@ class PlacementFinder {
                 .toList();
         return GAPS.stream()
                 .flatMap(gap -> best(settled, gap, perGap))
+                .toList();
+    }
+
+    /** Keeps the boxes about where they are, and only makes room for changed sizes. */
+    List<Placement> near(Layout earlier) {
+        Centers centers = Centers.of(earlier);
+        return GAPS.stream()
+                .flatMap(gap -> Arrays.stream(NEAR_STRENGTHS)
+                        .mapToObj(strength -> pulledTogether(centers, gap, strength)))
                 .toList();
     }
 

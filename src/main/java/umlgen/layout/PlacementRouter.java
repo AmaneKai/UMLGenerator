@@ -12,25 +12,43 @@ class PlacementRouter {
     /** One for each line. */
     private final List<LinePriority> priorities;
 
-    RoutingAttempt route(Placement placement) {
+    /** Empty if the rule said to give up. */
+    Optional<RoutingAttempt> route(Placement placement, GiveUpRule rule) {
         List<Rect> boxes = placement.boxes();
         double width = boxes.stream().mapToDouble(Rect::right).max().orElse(0)
                 + PlacementFinder.PAGE_MARGIN;
         double height = boxes.stream().mapToDouble(Rect::bottom).max().orElse(0)
                 + PlacementFinder.PAGE_MARGIN;
-        LineRouter router = new LineRouter(new RoutingGrid(width, height, boxes));
+        double leastLength = width + height + IntStream.range(0, graph.lineCount())
+                .mapToDouble(line -> gap(boxes, line)).sum();
+        if (rule.isHopeless(0, leastLength))
+            return Optional.empty();
 
+        LineRouter router = new LineRouter(new RoutingGrid(width, height, boxes));
         List<Integer> missing = new ArrayList<>();
+        int missingCost = 0;
         Route[] routes = new Route[graph.lineCount()];
         for (int line : drawingOrder(boxes)) {
             routes[line] = router.route(boxes.get(graph.from(line)), boxes.get(graph.to(line)),
                     graph.line(line));
-            if (routes[line] == null)
+            if (routes[line] == null) {
                 missing.add(line);
+                missingCost += priorities.get(line).getCost();
+            } else {
+                leastLength += routes[line].length() - gap(boxes, line);
+            }
+
+            if (rule.isHopeless(missingCost, leastLength))
+                return Optional.empty();
         }
 
         Layout layout = new Layout(width, height, boxes, Arrays.asList(routes));
-        return new RoutingAttempt(layout, missing);
+        return Optional.of(new RoutingAttempt(layout, missing, missingCost));
+    }
+
+    /** No line between the two boxes can be shorter than this. */
+    private double gap(List<Rect> boxes, int line) {
+        return boxes.get(graph.from(line)).gapTo(boxes.get(graph.to(line)));
     }
 
     /** Short lines have the least choice, so they go first. Loops have none at all. */

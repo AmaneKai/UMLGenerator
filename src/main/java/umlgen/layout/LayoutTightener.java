@@ -1,6 +1,7 @@
 package umlgen.layout;
 
 import java.util.*;
+import java.util.concurrent.atomic.*;
 import java.util.stream.*;
 
 import lombok.*;
@@ -14,6 +15,8 @@ class LayoutTightener {
     private static final int TARGET_GAP = PlacementFinder.GAPS.get(0);
     private static final int SMALLEST_GAP = 60;
     private static final int LEAST_IMPROVEMENT = RoutingGrid.SPACING;
+    /** More than adding up lengths in another order can change them. */
+    private static final double ROUNDING = 0.001;
     private static final double[] PULL_STRENGTHS = {0.0003, 0.001, 0.003, 0.01};
     /** How much of the way to go, since the whole way may not leave room for other lines. */
     private static final double[] MOVE_PARTS = {1, 0.5, 0.25};
@@ -38,11 +41,15 @@ class LayoutTightener {
 
     private Optional<RoutingAttempt> improve(Layout current) {
         double goal = totalLength(current) - LEAST_IMPROVEMENT;
+        DoubleAccumulator shortest = new DoubleAccumulator(Math::min, goal);
+        GiveUpRule rule = (missingCost, length) -> missingCost > 0
+                || length > shortest.get() + ROUNDING;
         return Stream.concat(pulledTogether(current), reeledIn(current))
                 .toList().parallelStream()
-                .map(router::route)
-                .filter(RoutingAttempt::isComplete)
+                .map(placement -> router.route(placement, rule))
+                .flatMap(Optional::stream)
                 .filter(attempt -> totalLength(attempt.layout()) < goal)
+                .peek(attempt -> shortest.accumulate(totalLength(attempt.layout())))
                 .min(Comparator.comparingDouble(attempt -> totalLength(attempt.layout())));
     }
 
@@ -54,7 +61,7 @@ class LayoutTightener {
 
     /** All boxes at once, by different amounts. */
     private Stream<Placement> pulledTogether(Layout current) {
-        Centers centers = centers(current);
+        Centers centers = Centers.of(current);
         return Arrays.stream(PULL_STRENGTHS).boxed()
                 .flatMap(strength -> PlacementFinder.GAPS.stream()
                         .map(gap -> finder.pulledTogether(centers, gap, strength)));
@@ -129,7 +136,7 @@ class LayoutTightener {
 
     /** Empty if the moved boxes would come too close to the others. */
     private Optional<Placement> moved(Layout current, BitSet moving, double dx, double dy) {
-        Centers centers = centers(current);
+        Centers centers = Centers.of(current);
         moving.stream().forEach(box -> {
             centers.x()[box] += dx;
             centers.y()[box] += dy;
@@ -144,12 +151,5 @@ class LayoutTightener {
         double closestY = (graph.height(box) + graph.height(other)) / 2 + SMALLEST_GAP;
         return Math.abs(centers.x()[box] - centers.x()[other]) < closestX
                 && Math.abs(centers.y()[box] - centers.y()[other]) < closestY;
-    }
-
-    private static Centers centers(Layout layout) {
-        List<Rect> boxes = layout.boxes();
-        return new Centers(
-                boxes.stream().mapToDouble(box -> box.x() + box.width() / 2).toArray(),
-                boxes.stream().mapToDouble(box -> box.y() + box.height() / 2).toArray());
     }
 }
