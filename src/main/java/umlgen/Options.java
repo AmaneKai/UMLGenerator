@@ -17,11 +17,11 @@ class Options {
             Usage: umlgen [--out FILE] [--classpath PATHS] [--dependencies key|all|none]
                           [--package NAMES] [--hide-methods] [--dark] <project>...
 
-              <project>          a compiled Gradle or Maven project folder, or a class directory
-                                 or JAR
+              <project>          a compiled project folder, or a class directory or JAR
               --out FILE         .pdf, .svg, .png or .typ (default: uml.pdf)
                                  The .typ source is always written next to it.
-              --classpath PATHS  libraries the classes need, separated by '%s'
+              --classpath PATHS  libraries the classes need, separated by '%s': JARs, or
+                                 folders of JARs
               --dependencies     dashed arrows to classes only used in methods (default: key)
                                  key leaves out those that other arrows already imply
               --package NAMES    only draw these packages, separated by ',', such as model,service
@@ -64,11 +64,7 @@ class Options {
             case "--hide-methods" -> hideMethods = true;
             case "--dark" -> theme = Theme.DARK;
             case "--out" -> out = Path.of(value(argument, remaining));
-            case "--classpath" -> Arrays.stream(value(argument, remaining)
-                                        .split(File.pathSeparator))
-                                        .filter(path -> !path.isEmpty())
-                                        .map(Path::of)
-                                        .forEach(libraries::add);
+            case "--classpath" -> libraries.addAll(Libraries.parse(value(argument, remaining)));
             default -> {
                 if (argument.startsWith("-"))
                     throw new IllegalArgumentException("unknown option " + argument);
@@ -120,8 +116,9 @@ class Options {
     }
 
     /** Accepts part of a package name, so "model" matches com.shop.model and its subpackages. */
-    boolean includes(Class<?> candidate) {
-        String packageName = "." + candidate.getPackageName() + ".";
+    boolean includes(String className) {
+        int packageEnd = Math.max(className.lastIndexOf('.'), 0);
+        String packageName = "." + className.substring(0, packageEnd) + ".";
         return packages.isEmpty() || packages.stream()
                 .anyMatch(name -> packageName.contains("." + name.strip() + "."));
     }

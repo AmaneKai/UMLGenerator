@@ -1,11 +1,13 @@
 package umlgen.extract;
 
 import java.util.*;
+import java.util.stream.*;
 
 import lombok.experimental.*;
 
 import org.objectweb.asm.*;
 import org.objectweb.asm.commons.*;
+import org.objectweb.asm.tree.*;
 
 import umlgen.model.*;
 
@@ -22,9 +24,27 @@ class BytecodeReferences {
 
     static References of(Class<?> source) {
         References found = new References(new HashSet<>(), new ArrayList<>());
-        ClassVisitor visitor = new UsesOnly(new Methods(found), new MentionCollector(found));
-        ClassFile.read(source)
-                .ifPresent(file -> file.accept(visitor, ClassReader.SKIP_DEBUG));
+        List<ClassNode> code = ClassFile.readWithLocal(source);
+        if (code.isEmpty())
+            return found;
+
+        code.get(0).methods.forEach(method -> found.methods().add(method.name + method.desc));
+        code.forEach(part -> part.accept(new UsesOnly(new MentionCollector(found))));
+
+        Set<String> listed = ClassFile.listed(source);
+        listed.removeAll(relatives(code.get(0)));
+        listed.stream().map(BytecodeReferences::classId).forEach(found.mentioned()::add);
+        return found;
+    }
+
+    /** Classes that are listed because of where they are declared, and not because of a use. */
+    private static Set<String> relatives(ClassNode source) {
+        Set<String> found = new HashSet<>();
+        source.innerClasses.forEach(inner -> found.addAll(
+                Arrays.asList(inner.name, inner.outerName)));
+        found.add(source.nestHostClass);
+        Stream.of(source.nestMembers, source.permittedSubclasses).filter(Objects::nonNull)
+                .forEach(found::addAll);
         return found;
     }
 
@@ -48,27 +68,20 @@ class BytecodeReferences {
         }
     }
 
-    private static class Methods extends ClassVisitor {
-        private final References found;
-
-        Methods(References found) {
-            super(ASM_VERSION);
-            this.found = found;
+    /** Leaves out the lists of nested and permitted classes in a class file: those are not uses. */
+    private static class UsesOnly extends ClassRemapper {
+        UsesOnly(Remapper remapper) {
+            // Needs a class to write to, or the code inside the methods is not looked at.
+            super(ASM_VERSION, new ClassNode(), remapper);
         }
 
+        /** Leaves out copies of inherited methods, which the compiler adds to some classes. */
         @Override
         public MethodVisitor visitMethod(int access, String name, String descriptor,
                                          String signature, String[] exceptions) {
-            found.methods().add(name + descriptor);
-            // Has to exist, or the code inside the method is not looked at.
-            return new MethodVisitor(ASM_VERSION) {};
-        }
-    }
-
-    /** Leaves out the lists of nested classes in a class file, which are not uses. */
-    private static class UsesOnly extends ClassRemapper {
-        UsesOnly(ClassVisitor next, Remapper remapper) {
-            super(ASM_VERSION, next, remapper);
+            boolean isCopy = (access & Opcodes.ACC_BRIDGE) != 0;
+            return isCopy ? null
+                    : super.visitMethod(access, name, descriptor, signature, exceptions);
         }
 
         @Override
@@ -82,5 +95,8 @@ class BytecodeReferences {
 
         @Override
         public void visitNestMember(String nestMember) {}
+
+        @Override
+        public void visitPermittedSubclass(String permittedSubclass) {}
     }
 }

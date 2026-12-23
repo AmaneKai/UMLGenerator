@@ -7,12 +7,16 @@ import java.util.stream.*;
 
 import lombok.experimental.*;
 
-/** Finds where Gradle or Maven put the compiled classes of a project, without its tests. */
+/** Finds where the compiled classes of a project are, without the tests of Gradle and Maven. */
 @UtilityClass
 public class CompiledClasses {
     private static final List<String> GRADLE_FILES = List.of("build.gradle", "build.gradle.kts",
             "settings.gradle", "settings.gradle.kts");
     private static final String MAVEN_FILE = "pom.xml";
+    private static final String SOURCE_FILE = ".java";
+    /** Works for any folder structure, and keeps the names of parameters. */
+    private static final String JAVAC_COMMAND =
+            "find . -name '*.java' -exec javac -parameters -d out {} +";
     /** Folders that hold no modules of the project itself. */
     private static final Set<String> SKIPPED =
             Set.of("build", "target", "src", "node_modules", "buildSrc");
@@ -20,7 +24,7 @@ public class CompiledClasses {
     private static final int MOST_LEVELS = 4;
 
     /**
-     * @param given a project folder, or a class directory or JAR, which is returned as it is
+     * @param given a project folder, a class directory, or a JAR, which is returned as it is
      * @throws IOException also if the project has not been compiled yet
      */
     public static List<Path> locate(Path given) throws IOException {
@@ -35,7 +39,11 @@ public class CompiledClasses {
         if (isMaven(given))
             throw notCompiled(given, "mvn compile");
 
-        return List.of(given);
+        List<Path> folders = ClassFolders.in(given);
+        if (folders.isEmpty() && hasFile(given, SOURCE_FILE))
+            throw notCompiled(given, JAVAC_COMMAND);
+
+        return folders.isEmpty() ? List.of(given) : folders;
     }
 
     private static List<Path> inModules(Path folder, int levels) throws IOException {
@@ -83,6 +91,12 @@ public class CompiledClasses {
             return children.filter(child -> Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS))
                     .sorted()
                     .toList();
+        }
+    }
+
+    private static boolean hasFile(Path folder, String ending) throws IOException {
+        try (Stream<Path> files = Files.walk(folder)) {
+            return files.anyMatch(file -> file.toString().endsWith(ending));
         }
     }
 

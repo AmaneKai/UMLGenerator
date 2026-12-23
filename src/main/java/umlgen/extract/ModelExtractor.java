@@ -14,8 +14,12 @@ import umlgen.model.ClassModel.Member;
 public class ModelExtractor {
     private static final Set<String> RECORD_METHODS = Set.of("equals", "hashCode", "toString");
 
-    /** Relations are only reported between classes in the given list. */
-    public static ClassDiagram extract(List<Class<?>> classes) {
+    /**
+     * Relations are only reported between classes in the given list.
+     *
+     * @param skipped where to add the classes that cannot be read
+     */
+    public static ClassDiagram extract(List<Class<?>> classes, SkippedClasses skipped) {
         Set<Class<?>> known = Set.copyOf(classes);
         KeptObjects kept = new KeptObjects(known);
         Map<ClassId, ClassModel> models = new LinkedHashMap<>();
@@ -30,8 +34,7 @@ public class ModelExtractor {
                 relations.addAll(RelationFinder.find(source, known, kept));
                 models.put(model.id(), model);
             } catch (LinkageError | TypeNotPresentException e) {
-                System.err.println("warning: skipped " + source.getName()
-                        + ", a class it uses is missing: " + e);
+                skipped.add(source.getName(), e);
             }
         }
         // A class may have been skipped after others were found to use it.
@@ -55,8 +58,10 @@ public class ModelExtractor {
         if (source.isInterface() || source.isEnum())
             return Stream.empty();
 
+        List<String> order = BytecodeReferences.of(source).methods();
         return Arrays.stream(source.getDeclaredConstructors())
                 .filter(constructor -> !constructor.isSynthetic())
+                .sorted(Comparator.comparingInt(found -> order.indexOf(nameInFile(found))))
                 .map(constructor -> operation(constructor,
                         source.getSimpleName() + parameters(constructor)));
     }
@@ -76,6 +81,10 @@ public class ModelExtractor {
 
     private static String nameInFile(Method method) {
         return method.getName() + org.objectweb.asm.Type.getMethodDescriptor(method);
+    }
+
+    private static String nameInFile(Constructor<?> constructor) {
+        return "<init>" + org.objectweb.asm.Type.getConstructorDescriptor(constructor);
     }
 
     private static String displayName(Class<?> source) {
@@ -123,15 +132,37 @@ public class ModelExtractor {
         // Hides the outer instance passed to inner classes. A record's compact constructor also has
         // implicit parameters, but those are real ones.
         boolean isRecord = operation.getDeclaringClass().isRecord();
-        return Arrays.stream(operation.getParameters())
+        List<Parameter> all = List.of(operation.getParameters());
+        List<Parameter> visible = all.stream()
                 .filter(parameter -> !parameter.isSynthetic())
                 .filter(parameter -> isRecord || !parameter.isImplicit())
-                .map(ModelExtractor::parameter)
-                .collect(Collectors.joining(", ", "(", ")"));
+                .toList();
+        if (visible.size() == all.size() && startsWithOuter(operation))
+            visible = visible.subList(1, visible.size());
+
+        // Only these are complete if the class file does not say which parameters are hidden.
+        Type[] types = operation.getGenericParameterTypes();
+        boolean isComplete = types.length == visible.size();
+        StringJoiner text = new StringJoiner(", ", "(", ")");
+        for (int i = 0; i < visible.size(); i++) {
+            Parameter parameter = visible.get(i);
+            text.add(parameter(parameter,
+                    isComplete ? types[i] : parameter.getParameterizedType()));
+        }
+        return text.toString();
     }
 
-    private static String parameter(Parameter parameter) {
-        String type = TypeNames.of(parameter.getParameterizedType());
+    /** Older compilers do not mark the outer instance as hidden. */
+    private static boolean startsWithOuter(Executable operation) {
+        Class<?> owner = operation.getDeclaringClass();
+        boolean isInner = operation instanceof Constructor<?> && owner.isMemberClass()
+                && !Modifier.isStatic(owner.getModifiers());
+        return isInner && operation.getParameterCount() > 0
+                && operation.getParameterTypes()[0] == owner.getDeclaringClass();
+    }
+
+    private static String parameter(Parameter parameter, Type declared) {
+        String type = TypeNames.of(declared);
         // Names only exist in classes compiled with -parameters.
         return parameter.isNamePresent() ? parameter.getName() + ": " + type : type;
     }

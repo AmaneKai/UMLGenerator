@@ -22,9 +22,25 @@ public class Main {
             System.err.println("error: " + e.getMessage() + "\n\n" + Options.USAGE);
             System.exit(EXIT_WRONG_USAGE);
         } catch (IOException e) {
-            System.err.println("error: " + e.getMessage());
-            System.exit(EXIT_FAILED);
+            fail(e);
+        } catch (UncheckedIOException e) {
+            fail(e.getCause());
         }
+    }
+
+    private static void fail(IOException problem) {
+        System.err.println("error: " + explain(problem));
+        System.exit(EXIT_FAILED);
+    }
+
+    /** Some problems with files only have the path as their message. */
+    private static String explain(IOException problem) {
+        if (problem instanceof AccessDeniedException)
+            return "no permission to use " + problem.getMessage();
+        if (problem instanceof FileAlreadyExistsException)
+            return problem.getMessage() + " is a file, not a folder";
+
+        return problem.getMessage();
     }
 
     private static void run(Options options) throws IOException, InterruptedException {
@@ -37,11 +53,11 @@ public class Main {
         for (Path given : options.getRoots())
             roots.addAll(CompiledClasses.locate(given));
 
-        List<Class<?>> found = ClassResolver.resolve(roots, options.getLibraries())
-                .stream()
-                .filter(options::includes)
-                .toList();
-        ClassDiagram diagram = ModelExtractor.extract(found);
+        SkippedClasses skipped = new SkippedClasses();
+        List<Class<?>> found = ClassResolver.resolve(roots, options.getLibraries(),
+                options::includes, skipped);
+        ClassDiagram diagram = ModelExtractor.extract(found, skipped);
+        skipped.warnings().forEach(warning -> System.err.println("warning: " + warning));
         if (diagram.classes().isEmpty())
             throw new IOException(nothingFound(options));
 

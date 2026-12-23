@@ -4,7 +4,9 @@ import java.io.*;
 import java.net.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.function.*;
 import java.util.stream.*;
+import java.util.zip.*;
 
 import lombok.experimental.*;
 
@@ -16,17 +18,27 @@ public class ClassResolver {
     /**
      * @param roots     class directories or JARs to scan
      * @param libraries extra class directories or JARs the scanned classes depend on
+     * @param isWanted  tells by its full name whether a class should be loaded
+     * @param skipped   where to add the classes that cannot be loaded
      */
-    public static List<Class<?>> resolve(List<Path> roots, List<Path> libraries)
+    public static List<Class<?>> resolve(List<Path> roots, List<Path> libraries,
+                                         Predicate<String> isWanted, SkippedClasses skipped)
             throws IOException {
         // Left open on purpose: reflection loads referenced classes lazily.
         ClassLoader loader = new URLClassLoader(urls(roots, libraries),
                 ClassLoader.getPlatformClassLoader());
 
         List<Class<?>> classes = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         for (Path root : roots) {
             for (String name : classNames(root)) {
-                load(name, loader).ifPresent(classes::add);
+                if (!isWanted.test(name))
+                    continue;
+
+                if (seen.add(name))
+                    load(name, loader, skipped).ifPresent(classes::add);
+                else
+                    skipped.addRepeated(name);
             }
         }
 
@@ -47,7 +59,8 @@ public class ClassResolver {
     }
 
     /** Empty for classes without a name in the source code, and those that cannot be loaded. */
-    private static Optional<Class<?>> load(String name, ClassLoader loader) {
+    private static Optional<Class<?>> load(String name, ClassLoader loader,
+                                           SkippedClasses skipped) {
         try {
             // false = do not run static initializers
             Class<?> found = Class.forName(name, false, loader);
@@ -55,7 +68,7 @@ public class ClassResolver {
                     || found.isSynthetic();
             return isUnnamed ? Optional.empty() : Optional.of(found);
         } catch (ClassNotFoundException | LinkageError e) {
-            System.err.println("warning: skipped " + name + " (" + e + ")");
+            skipped.add(name, e);
             return Optional.empty();
         }
     }
@@ -66,6 +79,9 @@ public class ClassResolver {
 
         try (FileSystem jar = FileSystems.newFileSystem(root)) {
             return classNamesUnder(jar.getPath("/"));
+        } catch (ProviderNotFoundException | ZipException e) {
+            throw new IOException(root + " is not a readable JAR. Give a project folder, a folder"
+                    + " with compiled classes, or a JAR.", e);
         }
     }
 

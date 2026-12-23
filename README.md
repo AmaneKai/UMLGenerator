@@ -34,6 +34,16 @@ build/install/umlgen/bin/umlgen --out uml.pdf path/to/project
 Compile the project first, and again after changing it. All its modules are included, but not
 its tests. You can pass several projects at once.
 
+Projects compiled by IntelliJ or Eclipse work the same way. Without any of these, compile the
+project yourself in its folder, on macOS or Linux:
+
+```bash
+find . -name '*.java' -exec javac -parameters -d out {} +
+```
+
+If it needs libraries, give them to `javac` with `-cp "libs/*"`, and to this tool with
+`--classpath libs`.
+
 ## Design
 
 - **Nothing overlaps:** boxes and labels keep clear of each other.
@@ -105,10 +115,11 @@ abstract Account<T extends Comparable<T>> implements Payable
   new objects are seen to be made for a field, by the class itself, its builder or subclass, or a
   factory that returns them. That can be wrong:
   - **Filled, although the class does not own them:** objects that are only copies of something
-    else, such as rows of a database, that are also shared with others, or of which only some are
-    made for the class.
+    else, such as a file, that are also shared with others, or of which only some are made for the
+    class. Copies of database rows are left hollow when they are read with JDBC.
   - **Not filled, although the class owns them:** objects that a framework creates, such as JPA or
-    Jackson, or that pass through the methods of another library, such as Guava.
+    Jackson, that pass through the methods of another library, such as Guava, or whose class is
+    also read from a database.
 - `1` is an assumption: Java does not record whether a plain field may be null.
 - Parameter names only show for records and for classes compiled with `javac -parameters`.
   Otherwise only the types are shown.

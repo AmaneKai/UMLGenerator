@@ -14,6 +14,10 @@ public class TypeNames {
         if (type instanceof Class<?> plain)
             return plain.isArray() ? of(plain.getComponentType()) + "[]" : plain.getSimpleName();
         if (type instanceof ParameterizedType generic) {
+            // Such as Node, inside of class MyList<T>.
+            if (generic.getActualTypeArguments().length == 0)
+                return of(generic.getRawType());
+
             String arguments = join(generic.getActualTypeArguments(), ", ");
             return of(generic.getRawType()) + "<" + arguments + ">";
         }

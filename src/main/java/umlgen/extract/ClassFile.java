@@ -6,24 +6,77 @@ import java.util.*;
 import lombok.experimental.*;
 
 import org.objectweb.asm.*;
+import org.objectweb.asm.tree.*;
 
-/** Opens class files. */
+/** Reads the code in class files. */
 @UtilityClass
 class ClassFile {
-    static Optional<ClassReader> read(Class<?> source) {
-        return read(source, source.getName().replace('.', '/'));
+    /** Marks the name of a class in a class file. */
+    private static final int CLASS_ITEM = 7;
+
+    /**
+     * The class, followed by the anonymous and local classes in its methods. Those are not in the
+     * diagram themselves, so what they do counts as done by the class around them.
+     *
+     * @return nothing if the class cannot be read, which only gives a warning
+     */
+    static List<ClassNode> readWithLocal(Class<?> source) {
+        List<ClassNode> found = new ArrayList<>();
+        read(source, source.getName().replace('.', '/')).ifPresent(found::add);
+        // Grows while it is read, since local classes can have local classes too.
+        for (int i = 0; i < found.size(); i++) {
+            ClassNode around = found.get(i);
+            around.innerClasses.stream()
+                    .filter(inner -> inner.outerName == null)
+                    .flatMap(inner -> read(source, inner.name).stream())
+                    // Also lists those further in or out, but each is directly in only one.
+                    .filter(inner -> around.name.equals(inner.outerClass))
+                    // The compiler puts the enums of every switch in one class.
+                    .filter(inner -> (inner.access & Opcodes.ACC_SYNTHETIC) == 0)
+                    .toList().forEach(found::add);
+        }
+
+        return found;
     }
 
     /**
-     * Empty if it cannot be read, which only gives a warning.
-     *
+     * The classes a class file lists by name. Java copies constants such as {@code Config.URL}
+     * into the class that uses them, and then this list is all that is left of Config.
+     */
+    static Set<String> listed(Class<?> source) {
+        Set<String> found = new HashSet<>();
+        String name = source.getName().replace('.', '/');
+        try (InputStream in = source.getResourceAsStream("/" + name + ".class")) {
+            if (in == null)
+                return found;
+
+            ClassReader reader = new ClassReader(in);
+            char[] buffer = new char[reader.getMaxStringLength()];
+            for (int i = 1; i < reader.getItemCount(); i++) {
+                int item = reader.getItem(i);
+                // Long numbers take two places, of which the second one is empty.
+                if (item > 0 && reader.readByte(item - 1) == CLASS_ITEM)
+                    found.add(reader.readUTF8(item, buffer));
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            return found; // Reading the code already gives a warning.
+        }
+        return found;
+    }
+
+    /**
      * @param source a class from the same directory or JAR
      * @param name   the name in class files, such as {@code com/shop/Cart}
      */
-    static Optional<ClassReader> read(Class<?> source, String name) {
-        String file = "/" + name + ".class";
-        try (InputStream in = source.getResourceAsStream(file)) {
-            return in == null ? Optional.empty() : Optional.of(new ClassReader(in));
+    private static Optional<ClassNode> read(Class<?> source, String name) {
+        try (InputStream in = source.getResourceAsStream("/" + name + ".class")) {
+            if (in == null)
+                return Optional.empty();
+
+            ClassNode found = new ClassNode();
+            // The debug information has the full types of local variables, such as List<Order>.
+            new ClassReader(in).accept(found, ClassReader.SKIP_FRAMES);
+            return Optional.of(found);
         } catch (IOException | IllegalArgumentException e) {
             System.err.println("warning: could not read " + name + " (" + e + ")");
             return Optional.empty();

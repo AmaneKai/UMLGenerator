@@ -4,7 +4,6 @@ import java.util.*;
 import java.util.function.*;
 import java.util.stream.*;
 
-import org.objectweb.asm.*;
 import org.objectweb.asm.tree.*;
 
 /** The code of all classes in the project, and which method or field a name in it leads to. */
@@ -16,7 +15,7 @@ class ProjectCode {
 
     ProjectCode(Collection<Class<?>> known) {
         for (Class<?> source : known) {
-            read(source, source.getName().replace('.', '/'));
+            ClassFile.readWithLocal(source).forEach(found -> classes.put(found.name, found));
         }
 
         for (ClassNode found : classes.values()) {
@@ -27,25 +26,6 @@ class ProjectCode {
 
     static boolean isLibrary(String owner) {
         return owner.startsWith(LIBRARY);
-    }
-
-    /** Also reads anonymous and local classes, which are not in the diagram themselves. */
-    private void read(Class<?> source, String name) {
-        if (classes.containsKey(name))
-            return;
-
-        Optional<ClassReader> file = ClassFile.read(source, name);
-        if (file.isEmpty())
-            return;
-
-        ClassNode found = new ClassNode();
-        file.get().accept(found, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        classes.put(name, found);
-        for (InnerClassNode inner : found.innerClasses) {
-            boolean isLocal = inner.outerName == null;
-            if (isLocal && ClassFamily.areNested(inner.name, name))
-                read(source, inner.name);
-        }
     }
 
     Collection<ClassNode> classes() {

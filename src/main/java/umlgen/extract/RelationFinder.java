@@ -11,6 +11,9 @@ import umlgen.model.*;
 /** Finds how one class is related to others. */
 @UtilityClass
 class RelationFinder {
+    private static final Set<String> ONLY_ABOUT = Set.of("java.lang.Class",
+            "java.util.Comparator", "javafx.scene.control.TableColumn");
+
     /** Only finds relations to the known classes. */
     static List<Relation> find(Class<?> source, Set<Class<?>> known, KeptObjects kept) {
         BytecodeReferences.References references = BytecodeReferences.of(source);
@@ -95,6 +98,10 @@ class RelationFinder {
             targets.putIfAbsent(plain, multiplicity);
         } else if (type instanceof GenericArrayType array) {
             collectTargets(array.getGenericComponentType(), Multiplicity.MANY, known, targets);
+        } else if (type instanceof TypeVariable<?> variable) {
+            // Such as T extends Shape. Generic bounds could lead back to the variable.
+            Arrays.stream(variable.getBounds()).filter(Class.class::isInstance)
+                    .forEach(bound -> collectTargets(bound, multiplicity, known, targets));
         } else if (type instanceof WildcardType wildcard) {
             for (Type bound : wildcard.getLowerBounds()) {
                 collectTargets(bound, multiplicity, known, targets);
@@ -106,15 +113,75 @@ class RelationFinder {
             Class<?> container = (Class<?>) generic.getRawType();
             collectTargets(container, multiplicity, known, targets);
             Multiplicity inside = multiplicityInside(container, multiplicity);
-            for (Type argument : generic.getActualTypeArguments()) {
-                collectTargets(argument, inside, known, targets);
+            Type[] arguments = generic.getActualTypeArguments();
+            for (int i = 0; i < arguments.length; i++) {
+                boolean isHeld = known.contains(container) ? holds(container, i)
+                        : !isOnlyAbout(container);
+                if (isHeld)
+                    collectTargets(arguments[i], inside, known, targets);
             }
         }
     }
 
+    /** Whether it lists objects without being a collection, such as a table in JavaFX. */
+    private static boolean givesMany(Class<?> container) {
+        List<TypeVariable<?>> parameters = List.of(container.getTypeParameters());
+        try {
+            return Arrays.stream(container.getMethods()).anyMatch(method ->
+                    isListOf(method.getGenericReturnType(), parameters)
+                    || isNumbered(method, parameters));
+        } catch (LinkageError | TypeNotPresentException e) {
+            return false; // Needs a library that is missing.
+        }
+    }
+
+    private static boolean isListOf(Type type, List<TypeVariable<?>> parameters) {
+        return type instanceof ParameterizedType generic
+                && Iterable.class.isAssignableFrom((Class<?>) generic.getRawType())
+                && parameters.contains(generic.getActualTypeArguments()[0]);
+    }
+
+    /** Whether it gives the object at a position, such as {@code getElementAt(int)} in Swing. */
+    private static boolean isNumbered(Method method, List<TypeVariable<?>> parameters) {
+        return Arrays.equals(method.getParameterTypes(), new Class<?>[]{int.class})
+                && parameters.contains(method.getGenericReturnType());
+    }
+
+    /** Whether it works with objects of a type without keeping any. */
+    private static boolean isOnlyAbout(Class<?> container) {
+        return container.getPackageName().equals("java.util.function")
+                || ONLY_ABOUT.contains(container.getName());
+    }
+
+    /**
+     * Whether a class of the project keeps objects of a type parameter. In {@code class Id<E, V>}
+     * with a single field {@code V value}, the E only says what the id is for.
+     */
+    private static boolean holds(Class<?> container, int parameter) {
+        TypeVariable<?> variable = container.getTypeParameters()[parameter];
+        Stream<Type> held = Stream.concat(Stream.ofNullable(container.getGenericSuperclass()),
+                Arrays.stream(container.getDeclaredFields()).map(Field::getGenericType));
+        return held.anyMatch(type -> mentions(type, variable));
+    }
+
+    private static boolean mentions(Type type, TypeVariable<?> variable) {
+        if (type instanceof GenericArrayType array)
+            return mentions(array.getGenericComponentType(), variable);
+        if (type instanceof WildcardType wildcard) {
+            return Stream.of(wildcard.getLowerBounds(), wildcard.getUpperBounds())
+                    .flatMap(Arrays::stream).anyMatch(bound -> mentions(bound, variable));
+        }
+        if (type instanceof ParameterizedType generic) {
+            return Arrays.stream(generic.getActualTypeArguments())
+                    .anyMatch(argument -> mentions(argument, variable));
+        }
+
+        return type.equals(variable);
+    }
+
     private static Multiplicity multiplicityInside(Class<?> container, Multiplicity outside) {
         boolean holdsMany = Iterable.class.isAssignableFrom(container)
-                || Map.class.isAssignableFrom(container);
+                || Map.class.isAssignableFrom(container) || givesMany(container);
         if (holdsMany)
             return Multiplicity.MANY;
 
