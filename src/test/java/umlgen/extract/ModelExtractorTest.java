@@ -16,14 +16,14 @@ class ModelExtractorTest {
     private static List<Class<?>> samples() throws Exception {
         Path classes = Path.of(Account.class.getProtectionDomain().getCodeSource()
                 .getLocation().toURI());
-        return ClassResolver.resolve(List.of(classes), List.of()).stream()
-                .filter(found -> found.getPackageName().equals("umlgen.sample"))
-                .toList();
+        return ClassResolver.resolve(List.of(classes), List.of(),
+                name -> name.startsWith("umlgen.sample."), new SkippedClasses());
     }
 
     @Test
     void findsRelationships() throws Exception {
-        Set<String> found = ModelExtractor.extract(samples()).relations().stream()
+        SkippedClasses skipped = new SkippedClasses();
+        Set<String> found = ModelExtractor.extract(samples(), skipped).relations().stream()
                 .map(ModelExtractorTest::describe)
                 .collect(Collectors.toSet());
         assertEquals(Set.of(
@@ -54,7 +54,7 @@ class ModelExtractorTest {
 
     @Test
     void scanningDoesNotRunStaticInitializers() throws Exception {
-        ModelExtractor.extract(samples());
+        ModelExtractor.extract(samples(), new SkippedClasses());
         assertNull(System.getProperty("umlgen.sample.initialized"));
     }
 

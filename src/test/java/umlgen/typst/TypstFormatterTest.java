@@ -57,7 +57,7 @@ class TypstFormatterTest {
 
     private static String format(Theme theme) {
         ClassDiagram diagram = ModelExtractor.extract(
-                List.of(Account.class, Customer.class, Transaction.class));
+                List.of(Account.class, Customer.class, Transaction.class), new SkippedClasses());
         return TypstFormatter.format(diagram, theme);
     }
 

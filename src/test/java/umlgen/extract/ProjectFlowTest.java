@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.*;
 import java.util.*;
+import java.util.stream.*;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.*;
@@ -21,8 +22,9 @@ class ProjectFlowTest {
     static void readShop() throws Exception {
         Path classes = Path.of(Part.class.getProtectionDomain().getCodeSource()
                 .getLocation().toURI());
-        diagram = ModelExtractor.extract(ClassResolver.resolve(List.of(classes), List.of())
-                .stream().filter(found -> found.getPackageName().equals(SHOP)).toList());
+        SkippedClasses skipped = new SkippedClasses();
+        diagram = ModelExtractor.extract(ClassResolver.resolve(List.of(classes), List.of(),
+                name -> name.startsWith(SHOP + "."), skipped), skipped);
     }
 
     @ParameterizedTest
@@ -46,5 +48,37 @@ class ProjectFlowTest {
                         && relation.to().equals(ClassId.of(Part.class)))
                 .map(Relation::kind).toList();
         assertEquals(List.of(expected), kinds);
+    }
+
+    @Test
+    void whatAnonymousClassesUseCountsForTheClassAroundThem() {
+        ClassId user = new ClassId(SHOP + ".StartsInAnonymous");
+        assertTrue(diagram.relations().contains(new Relation(Relation.Kind.DEPENDENCY, user,
+                ClassId.of(Shelf.class), null)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // Copies of database rows, and constants
+        "LoadsRows, AGGREGATION Row",
+        "HasColor, ASSOCIATION Color ASSOCIATION HasColor$Size",
+        // Tag only holds the part
+        "HasTag, ASSOCIATION Part ASSOCIATION Tag",
+        "HasRack, AGGREGATION Part ASSOCIATION Rack",
+        "LocalList, DEPENDENCY Part",
+        "HasBound, AGGREGATION Part ASSOCIATION Part",
+        "HasSwing, AGGREGATION Part",
+        "InheritsPart, INHERITANCE HiddenBase",
+        "UsesConstant, DEPENDENCY Limits",
+        // Allowing a subclass is not using it
+        "Closed, ''"})
+    void hasTheseRelations(String holder, String expected) {
+        ClassId from = new ClassId(SHOP + "." + holder);
+        String found = diagram.relations().stream()
+                .filter(relation -> relation.from().equals(from))
+                .map(relation -> relation.kind() + " "
+                        + relation.to().value().substring(SHOP.length() + 1))
+                .sorted().collect(Collectors.joining(" "));
+        assertEquals(expected, found);
     }
 }
