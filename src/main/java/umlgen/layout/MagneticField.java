@@ -49,7 +49,8 @@ class MagneticField {
         for (int box = 0; box < count; box++) {
             for (int other = box + 1; other < count; other++) {
                 double distance = distance(centers, box, other);
-                push(centers, forces, box, other, restDistance * restDistance * (1 / distance));
+                push(centers, forces, box, other, distance,
+                        restDistance * restDistance * (1 / distance));
             }
         }
 
@@ -57,7 +58,7 @@ class MagneticField {
             if (graph.isLoop(line)) continue;
             double distance = distance(centers, graph.from(line), graph.to(line));
             double pull = -1 / restDistance * (distance * distance);
-            push(centers, forces, graph.from(line), graph.to(line), pull);
+            push(centers, forces, graph.from(line), graph.to(line), distance, pull);
         }
 
         apply(centers, forces, longestMove);
@@ -67,12 +68,17 @@ class MagneticField {
         double dx = centers.x()[box] - centers.x()[other];
         double dy = centers.y()[box] - centers.y()[other];
         // Never 0, since boxes in the same place still need a finite force.
-        return Math.max(1, Math.hypot(dx, dy));
+        return Math.max(1, length(dx, dy));
+    }
+
+    /** Much faster than Math.hypot, which is careful about sizes that no page has. */
+    private static double length(double dx, double dy) {
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     /** Pushes two boxes apart, or pulls them together if the force is negative. */
-    private static void push(Centers centers, Forces forces, int box, int other, double force) {
-        double distance = distance(centers, box, other);
+    private static void push(Centers centers, Forces forces, int box, int other,
+                             double distance, double force) {
         double forceX = (centers.x()[box] - centers.x()[other]) / distance * force;
         double forceY = (centers.y()[box] - centers.y()[other]) / distance * force;
         forces.x()[box] += forceX;
@@ -88,7 +94,7 @@ class MagneticField {
         for (int box = 0; box < centers.x().length; box++) {
             double forceX = forces.x()[box] - (centers.x()[box] - middleX) * CENTER_PULL;
             double forceY = forces.y()[box] - (centers.y()[box] - middleY) * CENTER_PULL;
-            double force = Math.max(1, Math.hypot(forceX, forceY));
+            double force = Math.max(1, length(forceX, forceY));
             centers.x()[box] += forceX / force * Math.min(force, longestMove);
             centers.y()[box] += forceY / force * Math.min(force, longestMove);
         }
@@ -104,7 +110,9 @@ class MagneticField {
         Centers centers = start.copy();
         for (int step = 0; step < SEPARATE_STEPS; step++) {
             double pull = Math.max(0, pullStrength * (1 - step / (double) PULLING_STEPS));
-            pullLines(centers, pull);
+            if (pull > 0)
+                pullLines(centers, pull);
+
             boolean hasMoved = pushOverlapsApart(centers, gap);
             if (!hasMoved && pull == 0)
                 break;
