@@ -38,8 +38,12 @@ its tests. You can pass several projects at once.
 
 - **Nothing overlaps:** boxes and labels keep clear of each other.
 - **Lines stay readable:** they are only horizontal and vertical, and never run through a box or
-  on top of each other. Where two cross, one jumps over the other.
-- **Picks the best of many:** the layout with the least empty space and fewest crossings wins.
+  across each other. A relation that does not fit is written inside its class instead, such as
+  `uses Product`.
+- **Related classes stay together:** classes push apart while lines pull them together, so they
+  form groups.
+- **Picks the best of many:** the layout with the least empty space and fewest relations written
+  as text wins.
 
 ## Options
 
@@ -48,24 +52,14 @@ its tests. You can pass several projects at once.
 | `--out <file>` | `uml.pdf` | The file to write: `.pdf`, `.svg`, `.png` or `.typ` |
 | `--package <names>` | all | Only draws these packages, such as `model,service`; part of a name is enough |
 | `--hide-methods` | off | Only draws fields |
-| `--layout <style>` | `auto` | How classes are arranged, see below |
 | `--dependencies <which>` | `key` | "Use" arrows: `key` leaves out those that other arrows already imply, `all` or `none` |
 | `--classpath <paths>` | none | Libraries the classes need, separated by `:` (`;` on Windows) |
 | `--dark` | off | Light lines and text on a dark page |
 
 The `.typ` source is always written next to the output, **replacing any file with that name**.
 
-**Layouts**
-
-| Style | Arrangement |
-| :---- | :---------- |
-| `auto` | Tries `layered` and `magnetic`, and keeps the better one |
-| `layered` | Rows or columns that follow the arrows |
-| `magnetic` | Classes push apart while lines pull them together, so related ones form groups |
-| `no-crossings` | No line crosses another or takes a long way around. The rest are written inside the class, such as `uses Product` |
-
-For a big project, start with `--package` or `--hide-methods`. `no-crossings` draws the whole
-diagram several times to find the most readable one, so there it can take a few minutes.
+For a big project, start with `--package` or `--hide-methods`. The diagram is drawn several times
+to find the most readable one, so a big one can take a few minutes.
 
 ## Reading the Diagram
 
@@ -73,9 +67,9 @@ diagram several times to find the most readable one, so there it can take a few 
 | :--- | :------ |
 | Solid, hollow triangle, "Extends" | Extends |
 | Dashed, hollow triangle | Implements |
-| Solid, open arrow | Has a field of that type |
-| Solid, hollow diamond | Has a collection, map or array of them |
-| Solid, filled diamond | The same, and also creates them with `new` |
+| Solid, open arrow | Has a field of that type, for an object made elsewhere |
+| Solid, hollow diamond | Has a collection, map or array of them, made elsewhere |
+| Solid, filled diamond | Has one or many of them, made for this class |
 | Dashed, open arrow, "Use" | Only uses it inside methods or their signatures |
 
 The number at the end of a line says how many objects the field refers to:
@@ -107,7 +101,14 @@ abstract Account<T extends Comparable<T>> implements Payable
 
 ## Limitations
 
-- The diamonds are a guess, since Java does not record who owns an object.
+- **The diamonds are a guess.** Java does not record who owns an object. A diamond is filled when
+  new objects are seen to be made for a field, by the class itself, its builder or subclass, or a
+  factory that returns them. That can be wrong:
+  - **Filled, although the class does not own them:** objects that are only copies of something
+    else, such as rows of a database, that are also shared with others, or of which only some are
+    made for the class.
+  - **Not filled, although the class owns them:** objects that a framework creates, such as JPA or
+    Jackson, or that pass through the methods of another library, such as Guava.
 - `1` is an assumption: Java does not record whether a plain field may be null.
 - Parameter names only show for records and for classes compiled with `javac -parameters`.
   Otherwise only the types are shown.
@@ -119,7 +120,7 @@ abstract Account<T extends Comparable<T>> implements Payable
 | :---- | :--------- |
 | **Language** | Java 17, with Lombok |
 | **Reading classes** | Reflection and [ASM](https://asm.ow2.io/) |
-| **Layout** | [Eclipse Layout Kernel](https://eclipse.dev/elk/) for `layered`; the rest is its own |
+| **Layout** | Its own: force-directed placement, then A* for the lines |
 | **Drawing** | [Typst](https://typst.app), with the [Inter](https://rsms.me/inter/) font |
 | **Tooling** | Gradle, JUnit 5 |
 
