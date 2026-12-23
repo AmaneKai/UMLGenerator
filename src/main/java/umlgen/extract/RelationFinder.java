@@ -104,36 +104,6 @@ class RelationFinder {
         }
     }
 
-
-    private static void collectTargets(Type type, Multiplicity multiplicity, Set<Class<?>> known,
-                                   Map<Class<?>, Multiplicity> targets) {
-        switch (type) {
-            case Class<?> plain when plain.isArray() ->
-                collectTargets(plain.getComponentType(), Multiplicity.MANY, known, targets);
-            case Class<?> plain when known.contains(plain) ->
-                targets.putIfAbsent(plain, multiplicity);
-            case GenericArrayType array ->
-                collectTargets(array.getGenericComponentType(), Multiplicity.MANY, known, targets);
-            case WildcardType wildcard -> {
-                for (Type bound : wildcard.getLowerBounds()) {
-                    collectTargets(bound, multiplicity, known, targets);
-                }
-                for (Type bound : wildcard.getUpperBounds()) {
-                    collectTargets(bound, multiplicity, known, targets);
-                }
-            }
-            case ParameterizedType generic -> {
-                Class<?> container = (Class<?>) generic.getRawType();
-                collectTargets(container, multiplicity, known, targets);
-                Multiplicity inside = multiplicityInside(container, multiplicity);
-                for (Type arg : generic.getActualTypeArguments()) {
-                    collectTargets(arg, inside, known, targets);
-                }
-            }
-            default -> {}
-        }
-    }
-
     private static Multiplicity multiplicityInside(Class<?> container, Multiplicity outside) {
         boolean holdsMany = Iterable.class.isAssignableFrom(container)
                 || Map.class.isAssignableFrom(container);

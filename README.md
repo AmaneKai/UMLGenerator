@@ -1,59 +1,94 @@
-# UML Generator
+<div align="center">
+  <h1 align="center">UML Generator</h1>
+  <p><i>compiled Java in, class diagram out</i>: laid out automatically, drawn with Typst.</p>
 
-Turns compiled Java classes into a UML class diagram, laid out automatically and drawn with [Typst](https://typst.app).
+<a href="https://openjdk.org/"><img src="https://img.shields.io/badge/Java-17%2B-E76F00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17 or later" /></a>
+<a href="https://typst.app"><img src="https://img.shields.io/badge/Typst-diagrams-239DAD?style=flat-square&logo=typst&logoColor=white" alt="Typst" /></a>
+<a href="https://gradle.org/"><img src="https://img.shields.io/badge/Gradle-build-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle" /></a>
+<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="MIT License" /></a>
 
-- Boxes and labels never overlap.
-- Lines are only horizontal and vertical, and never run through a box or on top of each other. Where two lines cross, one jumps over the other.
-- Many layouts are tried, and the one with the least empty space and fewest crossings wins.
+</div>
 
-![Sample diagram](docs/sample.png)
+---
 
-## Usage
+## What This Is
 
-```sh
+Point it at a compiled Java project and get a UML class diagram, with nothing to arrange by hand.
+
+1. It reads the compiled classes of a Gradle or Maven project, a class directory or a JAR.
+2. It works out how the classes relate: what extends, implements, holds or only uses what.
+3. It tries many layouts, keeps the best one, and writes a PDF, SVG, PNG or Typst file.
+
+![Sample diagram of a small banking project](docs/sample.png)
+
+## Quick Setup
+
+**Prerequisites:** Java 17 or later, and [Typst](https://typst.app) unless you only need the
+`.typ` file.
+
+```bash
 ./gradlew installDist
 build/install/umlgen/bin/umlgen --out uml.pdf path/to/project
 ```
 
-Pass one or more Gradle or Maven project folders. The project has to be compiled first, and compiled again after
-changes. All its modules are included, but not its tests. Class directories and JARs work too.
+Compile the project first, and again after changing it. All its modules are included, but not
+its tests. You can pass several projects at once.
 
-`--out` can end in `.pdf`, `.svg`, `.png` or `.typ`, and the `.typ`
-source is always written next to it, replacing any file with that name.
+## Design
 
-Add `--dark` for a dark version.
+- **Nothing overlaps:** boxes and labels keep clear of each other.
+- **Lines stay readable:** they are only horizontal and vertical, and never run through a box or
+  on top of each other. Where two cross, one jumps over the other.
+- **Picks the best of many:** the layout with the least empty space and fewest crossings wins.
 
-If the classes use libraries, add them with `--classpath`, separated by `:` (`;` on Windows). Classes that use a
-missing library are skipped with a warning.
+## Options
 
-Big projects are easier to read in parts:
+| Option | Default | What it does |
+| :----- | :------ | :----------- |
+| `--out <file>` | `uml.pdf` | The file to write: `.pdf`, `.svg`, `.png` or `.typ` |
+| `--package <names>` | all | Only draws these packages, such as `model,service`; part of a name is enough |
+| `--hide-methods` | off | Only draws fields |
+| `--layout <style>` | `auto` | How classes are arranged, see below |
+| `--dependencies <which>` | `key` | "Use" arrows: `key` leaves out those that other arrows already imply, `all` or `none` |
+| `--classpath <paths>` | none | Libraries the classes need, separated by `:` (`;` on Windows) |
+| `--dark` | off | Light lines and text on a dark page |
 
-- `--package model,service` only draws those packages. Part of a package name is enough.
-- `--hide-methods` only draws fields.
-- `--layout layered` puts classes in rows or columns that follow the arrows. `--layout magnetic` lets classes push each other away while lines pull them together, so related classes form groups. The default, `auto`, tries both and keeps the better one.
-- `--layout no-crossings` draws no line across another, and none that takes a long way around. Other relationships are written at the bottom of the class instead, such as `uses Product`. Related classes stay connected. It draws the whole diagram several times and keeps the most readable one, so big projects can take a few minutes.
+The `.typ` source is always written next to the output, **replacing any file with that name**.
+
+**Layouts**
+
+| Style | Arrangement |
+| :---- | :---------- |
+| `auto` | Tries `layered` and `magnetic`, and keeps the better one |
+| `layered` | Rows or columns that follow the arrows |
+| `magnetic` | Classes push apart while lines pull them together, so related ones form groups |
+| `no-crossings` | No line crosses another or takes a long way around. The rest are written inside the class, such as `uses Product` |
+
+For a big project, start with `--package` or `--hide-methods`. `no-crossings` draws the whole
+diagram several times to find the most readable one, so there it can take a few minutes.
+
+## Reading the Diagram
 
 | Line | Meaning |
-|---|---|
-| Solid, hollow triangle, "Extends" | extends |
-| Dashed, hollow triangle | implements |
-| Solid, open arrow | has a field of that type |
-| Solid, hollow diamond | has a collection, map or array of them |
-| Solid, filled diamond | the same, and also creates them with `new` |
-| Dashed, open arrow, "Use" | only uses it inside methods or their signatures |
+| :--- | :------ |
+| Solid, hollow triangle, "Extends" | Extends |
+| Dashed, hollow triangle | Implements |
+| Solid, open arrow | Has a field of that type |
+| Solid, hollow diamond | Has a collection, map or array of them |
+| Solid, filled diamond | The same, and also creates them with `new` |
+| Dashed, open arrow, "Use" | Only uses it inside methods or their signatures |
 
-The diamonds are a guess, since Java does not record who owns an object.
+The number at the end of a line says how many objects the field refers to:
 
-The number at the end of a line says how many objects the field refers to: `1` for a plain field, `0..1` for an
-`Optional`, and `0..*` for a collection, map or array. Java does not record whether a plain field may be null, so `1` is
-an assumption.
+| Number | Field |
+| :----- | :---- |
+| `1` | A plain field |
+| `0..1` | An `Optional` |
+| `0..*` | A collection, map or array |
 
-A "Use" arrow is left out when other arrows already lead from one class to the other. Use
-`--dependencies all` to show every one, or `--dependencies none` to hide them.
+## Plain Text
 
-Parameter names are shown for records and for classes compiled with `javac -parameters`. Otherwise only the types are shown.
-
-### Plain text
+`UMLFormatter` describes a single class as text, from Java code:
 
 ```java
 System.out.print(UMLFormatter.format(Account.class));
@@ -70,16 +105,50 @@ abstract Account<T extends Comparable<T>> implements Payable
 + {abstract} fee(): Money
 ```
 
-## Requirements
+## Limitations
 
-- Java 17 or later
-- Typst, unless you only need the `.typ` file. To compile that file yourself, use
-  `typst compile --font-path src/main/resources/umlgen/fonts uml.typ`.
+- The diamonds are a guess, since Java does not record who owns an object.
+- `1` is an assumption: Java does not record whether a plain field may be null.
+- Parameter names only show for records and for classes compiled with `javac -parameters`.
+  Otherwise only the types are shown.
+- Classes that use a library missing from `--classpath` are skipped with a warning.
+
+## Tech Stack
+
+| Layer | Technology |
+| :---- | :--------- |
+| **Language** | Java 17, with Lombok |
+| **Reading classes** | Reflection and [ASM](https://asm.ow2.io/) |
+| **Layout** | [Eclipse Layout Kernel](https://eclipse.dev/elk/) for `layered`; the rest is its own |
+| **Drawing** | [Typst](https://typst.app), with the [Inter](https://rsms.me/inter/) font |
+| **Tooling** | Gradle, JUnit 5 |
+
+## Project Structure
+
+| Directory | Description |
+| :-------- | :---------- |
+| `src/main/java/umlgen/` | The command line, its options and the plain text format |
+| `src/main/java/umlgen/extract/` | Finds compiled classes and reads their members and relations |
+| `src/main/java/umlgen/model/` | The diagram as data: classes, relations and multiplicities |
+| `src/main/java/umlgen/layout/` | Places the boxes and routes the lines |
+| `src/main/java/umlgen/typst/` | Writes the Typst source and runs Typst |
+| `src/main/resources/umlgen/fonts/` | The bundled Inter font |
+| `src/test/java/` | Tests, and the sample project in the picture above |
+| `docs/` | The sample diagram |
 
 ## Development
 
-`./gradlew test` checks the drawing rules on several hundred random diagrams.
+```bash
+./gradlew test    # includes the drawing rules, on several hundred random diagrams
+```
+
+To compile a `.typ` file yourself, give Typst the bundled font:
+
+```bash
+typst compile --font-path src/main/resources/umlgen/fonts uml.typ
+```
 
 ## License
 
-MIT License. The bundled [Inter](https://rsms.me/inter/) font is under the SIL Open Font License.
+[MIT](./LICENSE). The bundled Inter font is under the
+[SIL Open Font License](./src/main/resources/umlgen/fonts/LICENSE.txt).
