@@ -68,18 +68,22 @@ class CrossingFreeDrawing {
 
     private List<Integer> selectToWrite(List<Integer> missing, List<LinePriority> priorities) {
         List<Integer> spare = missing.stream()
-                .filter(line -> priorities.get(line) != LinePriority.CONNECTING).toList();
+                .filter(line -> isMinor(priorities.get(line))).toList();
         // The last ones are the least important and the longest.
         if (spare.size() > FEW) return spare.subList(spare.size() / 2, spare.size());
         if (!spare.isEmpty()) return spare;
 
-        // A class would lose its only connection, so other lines have to make room for it.
+        // Only lines that matter are missing, so others have to make room, the minor ones first.
         List<Integer> others = IntStream.range(0, drawn.size()).boxed()
-                .filter(line -> priorities.get(line) != LinePriority.CONNECTING)
+                .filter(line -> priorities.get(line) != LinePriority.ESSENTIAL)
                 .sorted(Comparator.<Integer, LinePriority>comparing(priorities::get).reversed())
                 .limit(missing.size())
                 .toList();
         return others.isEmpty() ? missing : others;
+    }
+
+    private static boolean isMinor(LinePriority priority) {
+        return priority.compareTo(LinePriority.MAJOR) > 0;
     }
 
     private void write(List<Integer> lines) {
