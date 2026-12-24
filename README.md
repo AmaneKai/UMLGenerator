@@ -47,13 +47,29 @@ If it needs libraries, give them to `javac` with `-cp "libs/*"`, and to this too
 ## Design
 
 - **Nothing overlaps:** boxes and labels keep clear of each other.
-- **Lines stay readable:** they are only horizontal and vertical, and never run through a box. A
-  relation that would cross another line is written inside its class instead, such as
-  `uses Product`. Lines only cross where related classes would otherwise look unrelated.
+- **Lines stay readable:** they are only horizontal and vertical, and never run through a box.
+- **Every relation is an arrow:** where one would cross others, it leads to a small box with only
+  the name of the class. The full class is elsewhere on the page. In a PDF, click the small box to
+  get there.
+- **Few crossings:** some projects cannot be drawn without any. Where two lines do cross, the less
+  important one has a gap.
 - **Related classes stay together:** classes push apart while lines pull them together, so they
   form groups.
-- **Picks the best of many:** the layout with the least empty space and fewest relations written
-  as text wins.
+- **Picks the best of many:** it tries 16 layouts and keeps the one with the fewest crossings.
+
+### Why Small Boxes
+
+UML allows a class to appear more than once, and a box without its other sections means that they
+are hidden. The other ways to draw everything on one page were worse. Tested on two real projects,
+with 77 classes and 157 relations, and with 116 classes and 308 relations:
+
+| Way to draw them | Crossings | Relations without an arrow |
+| :--------------- | --------: | -------------------------: |
+| **Small boxes** | 1 and 4 | 0 and 0 |
+| Every class once, all arrows | 73 and 503 | 0 and 3 |
+| Every class once, no "use" arrows | 18 and 43 | 57 and 165 |
+
+Without "use" arrows, 31 of the 116 classes had no arrow at all.
 
 ## Options
 
@@ -75,12 +91,14 @@ to find the most readable one, so one with about a hundred classes can take a mi
 
 | Line | Meaning |
 | :--- | :------ |
-| Solid, hollow triangle, "Extends" | Extends |
+| Solid, hollow triangle | Extends |
 | Dashed, hollow triangle | Implements |
 | Solid, open arrow | Has a field of that type, for an object made elsewhere |
 | Solid, hollow diamond | Has a collection, map or array of them, made elsewhere |
 | Solid, filled diamond | Has one or many of them, made for this class |
-| Dashed, open arrow, "Use" | Only uses it inside methods or their signatures |
+| Dashed, open arrow, "«use»" | Only uses it inside methods or their signatures |
+
+Lines of the same kind can join and share one arrowhead, such as those of all subclasses of a class.
 
 The number at the end of a line says how many objects the field refers to:
 
@@ -150,7 +168,7 @@ abstract Account<T extends Comparable<T>> implements Payable
 | :---- | :--------- |
 | **Language** | Java 17, with Lombok |
 | **Reading classes** | Reflection and [ASM](https://asm.ow2.io/) |
-| **Layout** | Its own: force-directed placement, then A* for the lines |
+| **Layout** | Its own: force-directed placement, simulated annealing, then A* for the lines |
 | **Drawing** | [Typst](https://typst.app), with the [Inter](https://rsms.me/inter/) font |
 | **Tooling** | Gradle, JUnit 5 |
 
@@ -170,7 +188,7 @@ abstract Account<T extends Comparable<T>> implements Payable
 ## Development
 
 ```bash
-./gradlew test    # includes the drawing rules, on several hundred random diagrams
+./gradlew test    # includes the drawing rules, on random diagrams
 ```
 
 To compile a `.typ` file yourself, give Typst the bundled font:

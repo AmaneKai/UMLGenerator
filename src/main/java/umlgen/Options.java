@@ -28,8 +28,9 @@ class Options {
               --hide-methods     only draw fields
               --dark             light lines and text on a dark page
 
-            A relationship whose line would cross another is written inside the class instead,
-            unless related classes would look unrelated. Big projects can take a minute.
+            Every relationship is an arrow. Where one would cross others, it leads to a small box
+            with only the name of the class, which is drawn in full elsewhere. In a PDF, click the
+            small box to get there. Big projects can take a minute.
             """.formatted(File.pathSeparator);
 
     private static final Set<String> EXTENSIONS = Set.of("typ", "pdf", "svg", "png");

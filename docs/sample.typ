@@ -4,7 +4,7 @@
 #let ink = black
 #let divider = luma(200)
 
-#set page(width: 970.00pt, height: 660.00pt, margin: 0pt, fill: paper)
+#set page(width: 950.00pt, height: 1070.00pt, margin: 0pt, fill: paper)
 #set text(font: "Inter", size: 9pt, fill: ink, hyphenate: false)
 #set par(spacing: 0pt, leading: 0pt)
 #set underline(offset: 1.5pt, stroke: 0.5pt)
@@ -17,11 +17,14 @@
 #let section(rows) = block(width: 100%, inset: (x: 10pt, y: 6pt), spacing: 0pt,
   if rows.len() == 0 { v(4pt) } else { rows.join() })
 #let rule = block(width: 100%, height: 0pt, spacing: 0pt, line(length: 100%, stroke: 0.6pt + divider))
-#let class(x, y, w, h, header, fields, operations, ..others) = place(top + left, dx: x, dy: y, block(
+#let class(x, y, w, h, header, fields, operations) = place(top + left, dx: x, dy: y, block(
   width: w, height: h, fill: box-fill, stroke: 1pt + ink,
-  section(header) + rule + section(fields) + rule + section(operations)
-    + others.pos().map(o => rule + section(o)).join(),
+  section(header) + rule + section(fields) + rule + section(operations),
 ))
+#let copy(x, y, w, h, full-x, full-y, header) = place(top + left, dx: x, dy: y,
+  link((page: 1, x: full-x, y: full-y), block(
+    width: w, height: h, fill: box-fill, stroke: 1pt + ink, section(header),
+  )))
 #let edge(dashed: false, ..path) = place(top + left, curve(
   stroke: (paint: ink, thickness: 0.8pt, dash: if dashed { (3pt, 2.5pt) }),
   ..path.pos(),
@@ -35,114 +38,112 @@
 ))
 
 
-// Account<T extends Comparable<T>> implements Payable
-#edge(dashed: true, curve.move((460.00pt, 410.00pt)), curve.line((460.00pt, 490.00pt)))
-#shape((466.00pt, 479.00pt), (460.00pt, 490.00pt), (454.00pt, 479.00pt))
-
-// Account<T extends Comparable<T>> has 1 Customer
-#edge(curve.move((610.00pt, 290.00pt)), curve.line((690.00pt, 290.00pt)))
-#arrow((682.00pt, 285.50pt), (690.00pt, 290.00pt), (682.00pt, 294.50pt))
-#label(679.00pt, 298.00pt, 8.00pt, "1")
-
-// Account<T extends Comparable<T>> owns 0..* Transaction
-#edge(curve.move((400.00pt, 360.00pt)), curve.line((320.00pt, 360.00pt)))
-#shape(fill: ink, (400.00pt, 360.00pt), (392.00pt, 355.50pt), (384.00pt, 360.00pt), (392.00pt, 364.50pt))
-#label(323.00pt, 368.00pt, 17.00pt, "0..*")
-
-// BusinessAccount extends Account<T extends Comparable<T>>
-#edge(curve.move((600.00pt, 480.00pt)), curve.line((600.00pt, 410.00pt)))
-#shape((594.00pt, 421.00pt), (600.00pt, 410.00pt), (606.00pt, 421.00pt))
-#label(583.50pt, 438.00pt, 33.00pt, "Extends")
-
-// BusinessAccount has 1 Customer
-#edge(curve.move((710.00pt, 480.00pt)), curve.line((710.00pt, 400.00pt)))
-#arrow((705.50pt, 408.00pt), (710.00pt, 400.00pt), (714.50pt, 408.00pt))
-#label(718.00pt, 403.00pt, 8.00pt, "1")
-
-// Customer has 1 CustomerName
-#edge(curve.move((760.00pt, 280.00pt)), curve.line((760.00pt, 210.00pt)))
-#arrow((755.50pt, 218.00pt), (760.00pt, 210.00pt), (764.50pt, 218.00pt))
-#label(768.00pt, 213.00pt, 8.00pt, "1")
-
-// Customer has 0..* Account<T extends Comparable<T>>
-#edge(curve.move((690.00pt, 340.00pt)), curve.line((610.00pt, 340.00pt)))
-#shape((690.00pt, 340.00pt), (682.00pt, 335.50pt), (674.00pt, 340.00pt), (682.00pt, 344.50pt))
-#label(613.00pt, 348.00pt, 17.00pt, "0..*")
-
-// SavingsAccount extends Account<T extends Comparable<T>>
-#edge(curve.move((560.00pt, 160.00pt)), curve.line((560.00pt, 240.00pt)))
-#shape((566.00pt, 229.00pt), (560.00pt, 240.00pt), (554.00pt, 229.00pt))
-#label(543.50pt, 195.00pt, 33.00pt, "Extends")
+// Transaction has 0..1 Transaction
+#edge(curve.move((820.00pt, 270.00pt)), curve.line((850.00pt, 270.00pt)), curve.line((850.00pt, 300.00pt)), curve.line((820.00pt, 300.00pt)))
+#arrow((828.00pt, 304.50pt), (820.00pt, 300.00pt), (828.00pt, 295.50pt))
+#label(823.00pt, 308.00pt, 17.00pt, "0..1")
 
 // Transaction has 1 Money
-#edge(curve.move((210.00pt, 380.00pt)), curve.line((210.00pt, 460.00pt)))
-#arrow((214.50pt, 452.00pt), (210.00pt, 460.00pt), (205.50pt, 452.00pt))
-#label(218.00pt, 445.00pt, 8.00pt, "1")
+#edge(curve.move((660.00pt, 260.00pt)), curve.line((660.00pt, 200.00pt)))
+#arrow((655.50pt, 208.00pt), (660.00pt, 200.00pt), (664.50pt, 208.00pt))
+#label(668.00pt, 203.00pt, 8.00pt, "1")
 
 // Transaction has 1 TransactionType
-#edge(curve.move((170.00pt, 270.00pt)), curve.line((170.00pt, 190.00pt)))
-#arrow((165.50pt, 198.00pt), (170.00pt, 190.00pt), (174.50pt, 198.00pt))
-#label(178.00pt, 193.00pt, 8.00pt, "1")
+#edge(curve.move((580.00pt, 370.00pt)), curve.line((580.00pt, 430.00pt)))
+#arrow((584.50pt, 422.00pt), (580.00pt, 430.00pt), (575.50pt, 422.00pt))
+#label(588.00pt, 415.00pt, 8.00pt, "1")
 
-// Transaction has 0..1 Transaction
-#edge(curve.move((320.00pt, 280.00pt)), curve.line((350.00pt, 280.00pt)), curve.line((350.00pt, 310.00pt)), curve.line((320.00pt, 310.00pt)))
-#arrow((328.00pt, 314.50pt), (320.00pt, 310.00pt), (328.00pt, 305.50pt))
-#label(323.00pt, 318.00pt, 17.00pt, "0..1")
+// BusinessAccount has 1 Customer
+#edge(curve.move((400.00pt, 570.00pt)), curve.line((400.00pt, 630.00pt)))
+#arrow((404.50pt, 622.00pt), (400.00pt, 630.00pt), (395.50pt, 622.00pt))
+#label(408.00pt, 615.00pt, 8.00pt, "1")
+
+// Account<T extends Comparable<T>> implements Payable
+#edge(dashed: true, curve.move((750.00pt, 850.00pt)), curve.line((750.00pt, 910.00pt)))
+#shape((756.00pt, 899.00pt), (750.00pt, 910.00pt), (744.00pt, 899.00pt))
+
+// Account<T extends Comparable<T>> has 1 Customer
+#edge(curve.move((560.00pt, 730.00pt)), curve.line((500.00pt, 730.00pt)))
+#arrow((508.00pt, 734.50pt), (500.00pt, 730.00pt), (508.00pt, 725.50pt))
+#label(503.00pt, 738.00pt, 8.00pt, "1")
+
+// Customer has 0..* Account<T extends Comparable<T>>
+#edge(curve.move((500.00pt, 700.00pt)), curve.line((560.00pt, 700.00pt)))
+#shape((500.00pt, 700.00pt), (508.00pt, 704.50pt), (516.00pt, 700.00pt), (508.00pt, 695.50pt))
+#label(540.00pt, 680.00pt, 17.00pt, "0..*")
+
+// SavingsAccount extends Account<T extends Comparable<T>>
+#edge(curve.move((530.00pt, 910.00pt)), curve.line((530.00pt, 840.00pt)), curve.line((560.00pt, 840.00pt)))
+#shape((549.00pt, 834.00pt), (560.00pt, 840.00pt), (549.00pt, 846.00pt))
+
+// Customer has 1 CustomerName
+#edge(curve.move((290.00pt, 750.00pt)), curve.line((290.00pt, 780.00pt)), curve.line((220.00pt, 780.00pt)))
+#arrow((228.00pt, 784.50pt), (220.00pt, 780.00pt), (228.00pt, 775.50pt))
+#label(223.00pt, 788.00pt, 8.00pt, "1")
+
+// BusinessAccount extends Account<T extends Comparable<T>>
+#edge(curve.move((500.00pt, 560.00pt)), curve.line((570.00pt, 560.00pt)), curve.line((570.00pt, 680.00pt)))
+#shape((576.00pt, 669.00pt), (570.00pt, 680.00pt), (564.00pt, 669.00pt))
+
+// Account<T extends Comparable<T>> owns 0..* Transaction
+#edge(curve.move((750.00pt, 680.00pt)), curve.line((750.00pt, 370.00pt)))
+#shape(fill: ink, (750.00pt, 680.00pt), (754.50pt, 672.00pt), (750.00pt, 664.00pt), (745.50pt, 672.00pt))
+#label(758.00pt, 373.00pt, 17.00pt, "0..*")
 
 // Payable uses Money
-#edge(dashed: true, curve.move((360.00pt, 510.00pt)), curve.line((280.00pt, 510.00pt)))
-#arrow((288.00pt, 514.50pt), (280.00pt, 510.00pt), (288.00pt, 505.50pt))
-#label(309.00pt, 504.00pt, 18.00pt, "Use")
+#edge(dashed: true, curve.move((860.00pt, 910.00pt)), curve.line((860.00pt, 190.00pt)), curve.line((740.00pt, 190.00pt)))
+#arrow((748.00pt, 194.50pt), (740.00pt, 190.00pt), (748.00pt, 185.50pt))
+#label(847.00pt, 306.00pt, 26.00pt, "«use»")
 
-#class(400.00pt, 240.00pt, 210.00pt, 170.00pt,
+#class(560.00pt, 680.00pt, 210.00pt, 170.00pt,
   (title("Account<T extends Comparable<T>>", style: "italic"),),
   (row(underline("- count: int")), row("# id: T"), row("- owner: Customer"), row("- transactions: List<Transaction>"),),
   (row("# Account(id: T, owner: Customer)"), row(text(style: "italic", "+ fee(): Money")), row("+ pay(amount: Money): void"), row(underline("+ getCount(): int")),),
 )
 
-#class(590.00pt, 480.00pt, 230.00pt, 100.00pt,
+#class(270.00pt, 470.00pt, 230.00pt, 100.00pt,
   (title("BusinessAccount"),),
   (row("- accountant: Customer"),),
   (row("+ BusinessAccount(id: String, owner: Customer)"), row("+ fee(): Money"),),
 )
 
-#class(690.00pt, 280.00pt, 220.00pt, 120.00pt,
+#class(280.00pt, 630.00pt, 220.00pt, 120.00pt,
   (title("Customer"),),
   (row("- name: CustomerName"), row("- accounts: Map<String, List<Account<?>>>"),),
   (row("+ Customer()"), row("+ getName(): CustomerName"), row("+ setName(name: CustomerName): void"),),
 )
 
-#class(750.00pt, 120.00pt, 160.00pt, 90.00pt,
+#class(60.00pt, 770.00pt, 160.00pt, 90.00pt,
   (stereotype("«record»"), title("CustomerName"),),
   (row("- value: String"),),
   (row("+ CustomerName(value: String)"),),
 )
 
-#class(80.00pt, 460.00pt, 200.00pt, 140.00pt,
+#class(540.00pt, 60.00pt, 200.00pt, 140.00pt,
   (stereotype("«record»"), title("Money"),),
   (row("- cents: long"), row("- currency: Currency"),),
   (row("+ Money(cents: long, currency: Currency)"), row(underline("+ euros(cents: long): Money")), row("+ plus(other: Money): Money"),),
 )
 
-#class(360.00pt, 490.00pt, 150.00pt, 80.00pt,
+#class(740.00pt, 910.00pt, 150.00pt, 80.00pt,
   (stereotype("«interface»"), title("Payable"),),
   (),
   (row(text(style: "italic", "+ pay(amount: Money): void")),),
 )
 
-#class(390.00pt, 60.00pt, 230.00pt, 100.00pt,
+#class(310.00pt, 910.00pt, 230.00pt, 100.00pt,
   (title("SavingsAccount"),),
   (row("- rate: double"),),
   (row("+ SavingsAccount(id: Integer, owner: Customer)"), row("+ fee(): Money"),),
 )
 
-#class(60.00pt, 270.00pt, 260.00pt, 110.00pt,
+#class(560.00pt, 260.00pt, 260.00pt, 110.00pt,
   (title("Transaction"),),
   (row("- amount: Money"), row("- type: TransactionType"), row("- reverses: Optional<Transaction>"),),
   (row("+ Transaction(amount: Money, type: TransactionType)"),),
 )
 
-#class(110.00pt, 80.00pt, 110.00pt, 110.00pt,
+#class(570.00pt, 430.00pt, 110.00pt, 110.00pt,
   (stereotype("«enum»"), title("TransactionType"),),
   (row("+ DEPOSIT"), row("+ WITHDRAWAL"), row("+ REVERSAL"),),
   (),
