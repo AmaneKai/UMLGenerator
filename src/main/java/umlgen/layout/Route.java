@@ -32,8 +32,14 @@ public record Route(List<Point> points, Rect label, Rect end) {
         return segments(points);
     }
 
-    double length() {
+    public double length() {
         return segments().stream().mapToDouble(Segment::length).sum();
+    }
+
+    /** How often this line and the other one cross. */
+    public int crossingsWith(Route other) {
+        return (int) segments().stream().mapToLong(segment -> other.segments().stream()
+                .filter(segment::crosses).count()).sum();
     }
 
     /** The texts this line has. */

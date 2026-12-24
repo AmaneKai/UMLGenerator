@@ -11,6 +11,9 @@ class PathSearch {
 
     private static final int STEP_COST = 1;
     private static final int BEND_COST = 4;
+    /** A line goes this many steps further to avoid crossing another one. */
+    private static final int CROSSING_COST = 60;
+    private static final int MOST_CROSSINGS = 8;
 
     private static final int UNREACHED = Integer.MAX_VALUE;
     private static final int NONE = -1;
@@ -39,7 +42,16 @@ class PathSearch {
         if (!reachability.areConnected(from, to))
             return List.of();
 
-        return new Search(from, to, target, highestCost(gap)).run();
+        return new Search(from, to, target, highestCost(gap), false).run();
+    }
+
+    /** The same, but the path may cross other lines where there is no good way around them. */
+    List<Point> findAcross(List<Port> from, List<Port> to, double gap, Rect target) {
+        if (from.isEmpty() || to.isEmpty())
+            return List.of();
+
+        double highestCost = highestCost(gap) + MOST_CROSSINGS * CROSSING_COST;
+        return new Search(from, to, target, highestCost, true).run();
     }
 
     private double highestCost(double gap) {
@@ -54,10 +66,13 @@ class PathSearch {
         private final BitSet goalCells = new BitSet();
         private final Rect target;
         private final double highestCost;
+        private final boolean mayCross;
 
-        Search(List<Port> from, List<Port> to, Rect target, double highestCost) {
+        Search(List<Port> from, List<Port> to, Rect target, double highestCost,
+               boolean mayCross) {
             this.target = target;
             this.highestCost = highestCost;
+            this.mayCross = mayCross;
             startRound();
             for (Port port : to) {
                 goalCells.set(stubEnd(port));
@@ -95,6 +110,9 @@ class PathSearch {
             boolean bends = heading != current;
             if (heading == current.opposite())
                 return;
+            // Two lines that bend at the same place would look like they swap.
+            if (bends && grid.hasLine(cell))
+                return;
 
             int column = grid.column(cell) + heading.getDx();
             int row = grid.row(cell) + heading.getDy();
@@ -102,10 +120,14 @@ class PathSearch {
                 return;
 
             int next = grid.cell(column, row);
-            if (!isFree(next))
+            boolean crosses = grid.hasLine(next);
+            if (grid.isNearBox(next))
+                return;
+            if (crosses && !(mayCross && grid.isCrossable(next, heading)))
                 return;
 
-            int cost = costs[state] + STEP_COST + (bends ? BEND_COST : 0);
+            int cost = costs[state] + STEP_COST + (bends ? BEND_COST : 0)
+                    + (crosses ? CROSSING_COST : 0);
             if (cost + leastCostFrom(next) > highestCost)
                 return;
 
@@ -162,10 +184,6 @@ class PathSearch {
 
     private int costOf(int state) {
         return rounds[state] == round ? costs[state] : UNREACHED;
-    }
-
-    private boolean isFree(int cell) {
-        return !grid.isNearBox(cell) && !grid.hasLine(cell);
     }
 
     private int stubEnd(Port port) {

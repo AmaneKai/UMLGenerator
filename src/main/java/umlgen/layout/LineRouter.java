@@ -3,8 +3,8 @@ package umlgen.layout;
 import java.util.*;
 
 /**
- * Finds a right-angled path for each line around boxes that are already in place. Lines never touch
- * each other, and arrowheads and text get space of their own.
+ * Finds a right-angled path for each line around boxes that are already in place. Lines do not
+ * touch each other unless asked, and arrowheads and text get space of their own.
  */
 class LineRouter {
     private static final int MOST_ATTEMPTS = 12;
@@ -26,17 +26,28 @@ class LineRouter {
         this.texts = new TextPlacer(grid);
     }
 
-    /** Returns null if the line does not fit. */
+    /** Keeps the space for the line. Returns null if it does not fit. */
     Route route(Rect from, Rect to, Line line) {
+        Route route = find(from, to, line, false);
+        if (route != null)
+            reserve(route);
+        return route;
+    }
+
+    /**
+     * Returns null if the line does not fit.
+     *
+     * @param mayCross whether it may cross other lines where there is no good way around them
+     */
+    Route find(Rect from, Rect to, Line line, boolean mayCross) {
         Set<Port> unusable = new HashSet<>();
         for (int attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
-            List<Point> points = line.isLoop() ? loop(from, unusable) : path(from, to, unusable);
+            List<Point> points = line.isLoop() ? loop(from, unusable)
+                    : path(from, to, unusable, mayCross);
             if (points.isEmpty())
                 return null;
 
-            Port start = Port.of(points.get(0), points.get(1));
-            Port end = Port.of(points.get(points.size() - 1), points.get(points.size() - 2));
-
+            Port end = endPort(points);
             Rect endText = line.end() == null ? null : texts.placeAtEnd(points, end, line.end());
             if (line.end() != null && endText == null) {
                 unusable.add(end);
@@ -45,25 +56,30 @@ class LineRouter {
             // A line too short for its label goes without: how it is drawn already says the same.
             Rect label = line.label() == null ? null
                     : texts.placeOnMiddle(points, line.label(), endText);
-            Route route = new Route(points, label, endText);
-            reserve(route, start, end);
-            return route;
+            return new Route(points, label, endText);
         }
 
         return null;
     }
 
-    private void reserve(Route route, Port start, Port end) {
-        grid.reserve(start.headSpace());
-        grid.reserve(end.headSpace());
+    private static Port endPort(List<Point> points) {
+        return Port.of(points.get(points.size() - 1), points.get(points.size() - 2));
+    }
+
+    /** Keeps later lines away from this one. */
+    void reserve(Route route) {
+        grid.reserve(Port.of(route.points().get(0), route.points().get(1)).headSpace());
+        grid.reserve(endPort(route.points()).headSpace());
         route.texts().forEach(grid::reserve);
         route.segments().forEach(grid::reserve);
     }
 
-    private List<Point> path(Rect from, Rect to, Set<Port> unusable) {
+    private List<Point> path(Rect from, Rect to, Set<Port> unusable,
+                             boolean mayCross) {
         List<Port> endPorts = ports(to);
         endPorts.removeAll(unusable);
-        return search.find(ports(from), endPorts, from.gapTo(to), to);
+        return mayCross ? search.findAcross(ports(from), endPorts, from.gapTo(to), to)
+                : search.find(ports(from), endPorts, from.gapTo(to), to);
     }
 
     /** A small loop on one side of a box, or nothing if there is no room. */

@@ -20,6 +20,8 @@ class RoutingGrid {
     private final boolean[] nearBox;
     private final boolean[] horizontal;
     private final boolean[] vertical;
+    /** Cells that arrowheads and texts keep even from lines that may cross others. */
+    private final boolean[] uncrossable;
     /** Arrowheads and text. */
     private final List<Rect> reserved = new ArrayList<>();
 
@@ -32,6 +34,7 @@ class RoutingGrid {
         nearBox = new boolean[cells];
         horizontal = new boolean[cells];
         vertical = new boolean[cells];
+        uncrossable = new boolean[cells];
         this.boxes.forEach(this::markNear);
     }
 
@@ -88,6 +91,13 @@ class RoutingGrid {
         return horizontal[cell] || vertical[cell];
     }
 
+    /** Whether there is only one straight line here, which runs the other way. */
+    boolean isCrossable(int cell, Heading heading) {
+        boolean hasOther = heading.isHorizontal() ? vertical[cell] : horizontal[cell];
+        boolean hasSame = heading.isHorizontal() ? horizontal[cell] : vertical[cell];
+        return hasOther && !hasSame && !uncrossable[cell];
+    }
+
     /** Whether there are no boxes, lines, arrowheads or texts here. */
     boolean isClear(Rect rect) {
         return isFreeOfBoxes(rect) && isUnused(rect);
@@ -132,8 +142,8 @@ class RoutingGrid {
     /** Keeps later lines out of an arrowhead or text. */
     void reserve(Rect rect) {
         reserved.add(rect);
-        cellsOnRows(rect).forEach(cell -> horizontal[cell] = true);
-        cellsOnColumns(rect).forEach(cell -> vertical[cell] = true);
+        cellsOnRows(rect).forEach(cell -> horizontal[cell] = uncrossable[cell] = true);
+        cellsOnColumns(rect).forEach(cell -> vertical[cell] = uncrossable[cell] = true);
     }
 
     void reserve(Segment segment) {

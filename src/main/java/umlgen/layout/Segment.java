@@ -31,6 +31,17 @@ record Segment(Point start, Point end) {
         return Math.max(start.y(), end.y());
     }
 
+    /** Whether one runs across the other, not counting ends that only touch. */
+    boolean crosses(Segment other) {
+        if (isHorizontal() == other.isHorizontal())
+            return false;
+
+        Segment across = isHorizontal() ? this : other;
+        Segment down = isHorizontal() ? other : this;
+        return across.left() < down.left() && down.left() < across.right()
+                && down.top() < across.top() && across.top() < down.bottom();
+    }
+
     /** The space this far to both sides of the segment. */
     Rect surroundings(double margin) {
         double inset = margin + END_INSET;
