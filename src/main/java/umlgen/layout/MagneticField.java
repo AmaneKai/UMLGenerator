@@ -20,6 +20,7 @@ class MagneticField {
 
     private static final int PULLING_STEPS = 1000;
     private static final int SEPARATE_STEPS = 6 * PULLING_STEPS;
+    private static final double PULL_STRENGTH = 0.003;
     private static final double TOLERANCE = 0.01;
 
     private final BoxGraph graph;
@@ -106,10 +107,10 @@ class MagneticField {
      *
      * @return new centers, at least the gap apart
      */
-    Centers separate(Centers start, int gap, double pullStrength) {
+    Centers separate(Centers start, int gap) {
         Centers centers = start.copy();
         for (int step = 0; step < SEPARATE_STEPS; step++) {
-            double pull = Math.max(0, pullStrength * (1 - step / (double) PULLING_STEPS));
+            double pull = Math.max(0, PULL_STRENGTH * (1 - step / (double) PULLING_STEPS));
             if (pull > 0)
                 pullLines(centers, pull);
 

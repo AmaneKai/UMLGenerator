@@ -30,12 +30,15 @@ class TypstTemplate {
               if rows.len() == 0 { v(4pt) } else { rows.join() })
             #let rule = block(width: 100%%, height: 0pt, spacing: 0pt, line(length: 100%%,\s\
             stroke: 0.6pt + divider))
-            #let class(x, y, w, h, header, fields, operations, ..others) = place(top + left, dx:\s\
+            #let class(x, y, w, h, header, fields, operations) = place(top + left, dx:\s\
             x, dy: y, block(
               width: w, height: h, fill: box-fill, stroke: 1pt + ink,
-              section(header) + rule + section(fields) + rule + section(operations)
-                + others.pos().map(o => rule + section(o)).join(),
+              section(header) + rule + section(fields) + rule + section(operations),
             ))
+            #let copy(x, y, w, h, full-x, full-y, header) = place(top + left, dx: x, dy: y,
+              link((page: 1, x: full-x, y: full-y), block(
+                width: w, height: h, fill: box-fill, stroke: 1pt + ink, section(header),
+              )))
             #let edge(dashed: false, ..path) = place(top + left, curve(
               stroke: (paint: ink, thickness: 0.8pt, dash: if dashed { (3pt, 2.5pt) }),
               ..path.pos(),

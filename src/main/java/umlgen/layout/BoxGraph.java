@@ -13,7 +13,8 @@ class BoxGraph {
     private final int[] from;
     private final int[] to;
 
-    BoxGraph(LayoutInput input) {
+    /** @param later lines drawn afterwards, which need room on the edge of the box they start at */
+    BoxGraph(LayoutInput input, List<Line> later) {
         lines = input.lines();
         int boxCount = input.boxes().size();
         widths = new double[boxCount];
@@ -25,6 +26,7 @@ class BoxGraph {
         to = lines.stream().mapToInt(line -> numbers.get(line.to())).toArray();
 
         int[] lineEnds = countLineEnds(boxCount);
+        for (Line line : later) lineEnds[numbers.get(line.from())]++;
         for (int box = 0; box < boxCount; box++) {
             Size size = input.boxes().get(box).size();
             widths[box] = RoutingGrid.roundUp(size.width());
@@ -37,9 +39,13 @@ class BoxGraph {
 
     private int[] countLineEnds(int boxCount) {
         int[] lineEnds = new int[boxCount];
+        Set<String> trunks = new HashSet<>();
         for (int line = 0; line < from.length; line++) {
             lineEnds[from[line]]++;
-            lineEnds[to[line]]++;
+            // Lines of the same trunk share one end.
+            String trunk = lines.get(line).trunk();
+            if (trunk == null || trunks.add(trunk))
+                lineEnds[to[line]]++;
         }
         return lineEnds;
     }

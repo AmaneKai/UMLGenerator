@@ -18,23 +18,24 @@ class RoutingGrid {
     private final List<Rect> boxes;
     /** Cells inside a box or too close to one. Only the ends of a line may use those. */
     private final boolean[] nearBox;
-    private final boolean[] horizontal;
-    private final boolean[] vertical;
+    // How many lines, arrowheads and texts are in each cell.
+    private final int[] horizontal;
+    private final int[] vertical;
     /** Cells that arrowheads and texts keep even from lines that may cross others. */
-    private final boolean[] uncrossable;
+    private final int[] uncrossable;
     /** Arrowheads and text. */
     private final List<Rect> reserved = new ArrayList<>();
 
     RoutingGrid(double width, double height, List<Rect> boxes) {
         this.columns = toCell(roundUp(width)) + 1;
         this.rows = toCell(roundUp(height)) + 1;
-        this.boxes = List.copyOf(boxes);
+        this.boxes = new ArrayList<>(boxes);
         // Fails for a page too large to number, instead of silently wrapping around.
         int cells = Math.multiplyExact(columns, rows);
         nearBox = new boolean[cells];
-        horizontal = new boolean[cells];
-        vertical = new boolean[cells];
-        uncrossable = new boolean[cells];
+        horizontal = new int[cells];
+        vertical = new int[cells];
+        uncrossable = new int[cells];
         this.boxes.forEach(this::markNear);
     }
 
@@ -47,6 +48,12 @@ class RoutingGrid {
         for (int row = firstRow; row <= lastRow; row++) {
             Arrays.fill(nearBox, cell(firstColumn, row), cell(lastColumn, row) + 1, true);
         }
+    }
+
+    /** Only where there are no lines and no other boxes near. */
+    void addBox(Rect box) {
+        boxes.add(box);
+        markNear(box);
     }
 
     static double roundUp(double length) {
@@ -88,14 +95,25 @@ class RoutingGrid {
     }
 
     boolean hasLine(int cell) {
-        return horizontal[cell] || vertical[cell];
+        return horizontal[cell] > 0 || vertical[cell] > 0;
     }
 
     /** Whether there is only one straight line here, which runs the other way. */
     boolean isCrossable(int cell, Heading heading) {
-        boolean hasOther = heading.isHorizontal() ? vertical[cell] : horizontal[cell];
-        boolean hasSame = heading.isHorizontal() ? horizontal[cell] : vertical[cell];
-        return hasOther && !hasSame && !uncrossable[cell];
+        boolean hasOther = (heading.isHorizontal() ? vertical : horizontal)[cell] > 0;
+        boolean hasSame = (heading.isHorizontal() ? horizontal : vertical)[cell] > 0;
+        return hasOther && !hasSame && uncrossable[cell] == 0;
+    }
+
+    /** Whether a line with this heading can end here on the side of a straight line. */
+    boolean isJoinable(int cell, Heading heading) {
+        return isCrossable(cell, heading) && (horizontal[cell] + vertical[cell]) == 1;
+    }
+
+    /** All cells of a straight part of a line. */
+    IntStream cellsOf(Segment segment) {
+        return cells(toCell(segment.left()), toCell(segment.right()), toCell(segment.top()),
+                toCell(segment.bottom()));
     }
 
     /** Whether there are no boxes, lines, arrowheads or texts here. */
@@ -120,11 +138,11 @@ class RoutingGrid {
     }
 
     // Plain loops instead of streams, since these run many millions of times.
-    private boolean isUsed(boolean[] lines, int firstColumn, int lastColumn, int firstRow,
+    private boolean isUsed(int[] lines, int firstColumn, int lastColumn, int firstRow,
                            int lastRow) {
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
-                if (lines[cell(column, row)])
+                if (lines[cell(column, row)] > 0)
                     return true;
             }
         }
@@ -142,14 +160,38 @@ class RoutingGrid {
     /** Keeps later lines out of an arrowhead or text. */
     void reserve(Rect rect) {
         reserved.add(rect);
-        cellsOnRows(rect).forEach(cell -> horizontal[cell] = uncrossable[cell] = true);
-        cellsOnColumns(rect).forEach(cell -> vertical[cell] = uncrossable[cell] = true);
+        change(rect, 1);
+    }
+
+    /** Undoes one call of reserve. */
+    void release(Rect rect) {
+        reserved.remove(rect);
+        change(rect, -1);
     }
 
     void reserve(Segment segment) {
-        boolean[] used = segment.isHorizontal() ? horizontal : vertical;
-        cells(toCell(segment.left()), toCell(segment.right()),
-                toCell(segment.top()), toCell(segment.bottom())).forEach(cell -> used[cell] = true);
+        change(segment, 1);
+    }
+
+    /** Undoes one call of reserve. */
+    void release(Segment segment) {
+        change(segment, -1);
+    }
+
+    private void change(Rect rect, int amount) {
+        cellsOnRows(rect).forEach(cell -> {
+            horizontal[cell] += amount;
+            uncrossable[cell] += amount;
+        });
+        cellsOnColumns(rect).forEach(cell -> {
+            vertical[cell] += amount;
+            uncrossable[cell] += amount;
+        });
+    }
+
+    private void change(Segment segment, int amount) {
+        int[] used = segment.isHorizontal() ? horizontal : vertical;
+        cellsOf(segment).forEach(cell -> used[cell] += amount);
     }
 
     /** Cells where a horizontal line would touch the rectangle, up to one step past its sides. */

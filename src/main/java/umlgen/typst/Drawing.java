@@ -3,38 +3,31 @@ package umlgen.typst;
 import java.util.*;
 
 import umlgen.layout.*;
-import umlgen.model.*;
 
 /**
  * Everything needed to write a diagram.
  *
- * @param drawn   relations shown as lines, in the same order as the routes of the layout
- * @param written the other relations, shown as text in the class they start from
- * @param crossings how often lines cross
- * @param groups    how many parts the lines leave the related classes in
+ * @param lines  one for each relation, in the same order as the routes of the layout
+ * @param copies small boxes, which come after those of all classes in the layout
  */
-record Drawing(List<Relation> drawn, List<Relation> written, Layout layout, int crossings,
-               int groups) {
-    /** Added to the written relations, so that the page size also counts when there are few. */
-    private static final int BASE_WRITTEN = 20;
-    /** A crossing is as bad as this many written relations. */
-    private static final int CROSSING_WEIGHT = 5;
-    /** Related classes should never look unrelated. */
-    private static final int GROUP_WEIGHT = 100;
-
+record Drawing(List<RelationLine> lines, List<ClassCopy> copies, Layout layout) {
     Drawing {
-        if (drawn.size() != layout.routes().size()) {
+        if (lines.size() != layout.routes().size())
             throw new IllegalArgumentException("every relation needs a route");
+    }
+
+    /** Where the line is interrupted, because one that matters more crosses it. */
+    List<Point> gaps(int number) {
+        List<Point> gaps = new ArrayList<>();
+        for (int other = 0; other < lines.size(); other++) {
+            int difference = lines.get(number).strength() - lines.get(other).strength();
+            if (other == number || difference > 0) continue;
+
+            // Of two equal lines it is always the horizontal one, so that there is one rule.
+            layout.routes().get(number).crossingsWith(layout.routes().get(other)).stream()
+                    .filter(crossing -> difference < 0 || crossing.isLevel())
+                    .map(Route.Crossing::place).forEach(gaps::add);
         }
-    }
-
-    /** How hard the diagram is to read: a large page and relations hidden in text make it worse. */
-    double score() {
-        return layout.area() * (written.size() + CROSSING_WEIGHT * crossings
-                + GROUP_WEIGHT * groups + BASE_WRITTEN);
-    }
-
-    List<Relation> writtenIn(ClassModel model) {
-        return written.stream().filter(relation -> relation.from().equals(model.id())).toList();
+        return gaps;
     }
 }

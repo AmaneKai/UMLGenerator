@@ -7,8 +7,8 @@ import java.util.*;
 import lombok.experimental.*;
 
 /**
- * Checks that nothing overlaps, crosses or is diagonal. Written without the geometry of the layout
- * code, so that a mistake there does not hide itself.
+ * Checks that nothing overlaps or is diagonal, and that lines only meet where they may. Written
+ * without the geometry of the layout code, so that a mistake there does not hide itself.
  */
 @UtilityClass
 class DrawingRules {
@@ -18,21 +18,25 @@ class DrawingRules {
     /** Just under the two grid steps lines have to stay away from boxes. */
     private static final double SPACE_AROUND_BOXES = 19;
 
-    static void check(Layout layout, String context) {
+    /** @param lines in the same order as the routes */
+    static void check(Layout layout, List<Line> lines, String context) {
         List<Rect> solid = new ArrayList<>(layout.boxes());
         layout.routes().stream().map(Route::label).filter(Objects::nonNull).forEach(solid::add);
         layout.routes().stream().map(Route::end).filter(Objects::nonNull).forEach(solid::add);
 
         checkBoxesAndTexts(solid, layout, context);
-        List<List<Rect>> lines = new ArrayList<>();
+        List<List<Rect>> drawn = new ArrayList<>();
         for (Route route : layout.routes()) {
             List<Rect> parts = straightParts(route, context);
             checkRunsFree(parts, route, solid, context);
-            lines.add(parts);
+            drawn.add(parts);
         }
-        for (int i = 0; i < lines.size(); i++) {
-            for (int j = i + 1; j < lines.size(); j++) {
-                checkApart(lines.get(i), lines.get(j), context);
+        for (int i = 0; i < drawn.size(); i++) {
+            for (int j = 0; j < drawn.size(); j++) {
+                if (i == j) continue;
+                checkApart(drawn.get(i), drawn.get(j), context);
+                checkEnds(layout.routes().get(i), drawn.get(j),
+                        haveSameTrunk(lines.get(i), lines.get(j)), context);
             }
         }
     }
@@ -81,10 +85,30 @@ class DrawingRules {
             for (Rect otherPart : other) {
                 assertFalse(runTogether(part, otherPart),
                         context + ": lines on top of each other " + part + " " + otherPart);
-                assertFalse(overlap(part, otherPart),
-                        context + ": lines cross " + part + " " + otherPart);
             }
         }
+    }
+
+    private static boolean haveSameTrunk(Line line, Line other) {
+        return line.trunk() != null && line.trunk().equals(other.trunk());
+    }
+
+    /** Lines may cross, but a corner or an end on another line looks like a connection. */
+    private static void checkEnds(Route route, List<Rect> other, boolean mayJoin,
+                                  String context) {
+        int last = route.points().size() - 1;
+        for (int i = 0; i <= last; i++) {
+            if (i == last && route.joins() && mayJoin) continue;
+            Point point = route.points().get(i);
+            boolean isOnOther = other.stream().anyMatch(part -> contains(part, point));
+            assertFalse(isOnOther && !mayJoin, context + ": line touches another at " + point);
+        }
+    }
+
+    private static boolean contains(Rect part, Point point) {
+        return point.x() >= part.x() - TOLERANCE && point.y() >= part.y() - TOLERANCE
+                && point.x() <= part.x() + part.width() + TOLERANCE
+                && point.y() <= part.y() + part.height() + TOLERANCE;
     }
 
     /** Only the first and last part of a line may come close to a box. */

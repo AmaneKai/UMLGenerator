@@ -9,9 +9,10 @@ import umlgen.layout.*;
 import umlgen.model.*;
 
 /** The line of one relation, with its arrowhead or diamond and its texts. */
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 class RelationLine {
     // These have to match TypstTemplate.
+    private static final String USE = "«use»";
     private static final double TEXT_SIZE = 7.5;
     private static final double TEXT_HEIGHT = 12;
     private static final double TEXT_PADDING = 4;
@@ -23,25 +24,58 @@ class RelationLine {
     private static final double DIAMOND_LENGTH = 16;
     private static final double DIAMOND_HALF = 4.5;
 
+    @Getter
     private final Relation relation;
+    /** The small box the line leads to, or null for the class itself. */
+    private final String copyId;
 
-    /** Starts at the parent, or at the class that holds or uses the other one. */
-    Line line() {
-        Size label = label().isEmpty() ? null : textSize(label());
-        Size end = relation.multiplicity() == null ? null
-                : textSize(relation.multiplicity().toString());
-        String from = relation.from().value();
-        String to = relation.to().value();
-        return relation.kind().isToParent()
-                ? new Line(to, from, label, end) : new Line(from, to, label, end);
+    static RelationLine toClass(Relation relation) {
+        return new RelationLine(relation, null);
     }
 
-    private String label() {
-        return switch (relation.kind()) {
-            case INHERITANCE -> "Extends";
-            case DEPENDENCY -> "Use";
-            default -> "";
-        };
+    static RelationLine toCopy(Relation relation, @NonNull String copyId) {
+        return new RelationLine(relation, copyId);
+    }
+
+    Line line() {
+        Size label = isUse() ? textSize(USE) : null;
+        String from = relation.from().value();
+        if (isBranch())
+            return new Line(copyId, from, label, null, "copies used by " + from);
+
+        Size end = relation.multiplicity() == null ? null
+                : textSize(relation.multiplicity().toString());
+        String to = copyId == null ? relation.to().value() : copyId;
+        return new Line(from, to, label, end, trunk());
+    }
+
+    private boolean isUse() {
+        return relation.kind() == Relation.Kind.DEPENDENCY;
+    }
+
+    /**
+     * UML lets one "use" line branch out to several classes. Lines can only join at their end, so
+     * such a line runs from the copy to the class that uses it.
+     */
+    private boolean isBranch() {
+        return isUse() && copyId != null;
+    }
+
+    /** UML also lets several classes share an arrowhead, but not where they hold the other one. */
+    private String trunk() {
+        boolean isLoop = relation.from().equals(relation.to());
+        if (isLoop || copyId != null || relation.kind().holdsOther())
+            return null;
+
+        return relation.kind() + " " + relation.to();
+    }
+
+    /** Of two lines that cross, the weaker one is interrupted. */
+    int strength() {
+        if (relation.kind().isToParent())
+            return 2;
+
+        return relation.kind().holdsOther() ? 1 : 0;
     }
 
     private static Size textSize(String text) {
@@ -49,16 +83,16 @@ class RelationLine {
         return new Size(width, TEXT_HEIGHT);
     }
 
-    String typst(Route route) {
+    /** @param gaps where another line crosses this one */
+    String typst(Route route, List<Point> gaps) {
         List<Point> points = new ArrayList<>(route.points());
-        // Drawn towards the parent, where the arrowhead goes.
-        if (relation.kind().isToParent()) Collections.reverse(points);
-
-        boolean isDashed = relation.kind() == Relation.Kind.IMPLEMENTATION
-                || relation.kind() == Relation.Kind.DEPENDENCY;
-        String dash = isDashed ? "dashed: true, " : "";
-        return "#edge(" + dash + LinePath.of(points) + ")\n" + symbol(points)
-                + text(route.label(), label())
+        if (isBranch())
+            Collections.reverse(points);
+        // Otherwise the arrowhead is already there, on the line that this one joins.
+        boolean hasSymbol = isBranch() || !route.joins();
+        boolean isDashed = isUse() || relation.kind() == Relation.Kind.IMPLEMENTATION;
+        return "#edge(" + (isDashed ? "dashed: true, " : "") + LinePath.of(points, gaps) + ")\n"
+                + (hasSymbol ? symbol(points) : "") + text(route.label(), USE)
                 + text(route.end(), Objects.toString(relation.multiplicity(), ""));
     }
 

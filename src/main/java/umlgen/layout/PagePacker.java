@@ -10,7 +10,7 @@ import lombok.experimental.*;
 public class PagePacker {
     /** Boxes without any lines, in the given order. */
     public static Layout packBoxes(List<Size> sizes, double leastWidth) {
-        int margin = PlacementFinder.PAGE_MARGIN;
+        int margin = Layout.PAGE_MARGIN;
         // With space on two sides only, so that it is not doubled between them.
         Layout packed = pack(sizes.stream().map(size -> {
             double width = RoutingGrid.roundUp(size.width());

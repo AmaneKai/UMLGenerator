@@ -22,7 +22,10 @@ class RandomDiagram {
         for (int i = 0; i < lineCount; i++) {
             Size label = random.nextBoolean() ? randomLabel() : null;
             Size end = random.nextBoolean() ? randomMultiplicity() : null;
-            lines.add(new Line(randomId(boxCount), randomId(boxCount), label, end));
+            String from = randomId(boxCount);
+            String to = randomId(boxCount);
+            boolean mayJoin = end == null && !from.equals(to) && random.nextBoolean();
+            lines.add(new Line(from, to, label, end, mayJoin ? "into " + to : null));
         }
         return new LayoutInput(boxes, lines);
     }

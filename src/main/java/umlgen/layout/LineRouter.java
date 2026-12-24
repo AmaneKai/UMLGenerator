@@ -1,6 +1,7 @@
 package umlgen.layout;
 
 import java.util.*;
+import java.util.stream.*;
 
 /**
  * Finds a right-angled path for each line around boxes that are already in place. Lines do not
@@ -19,6 +20,8 @@ class LineRouter {
     private final PathSearch search;
     private final TextPlacer texts;
     private final Map<Rect, List<Port>> usablePorts = new HashMap<>();
+    /** The lines drawn so far that others may join. */
+    private final Map<String, List<Route>> trunks = new HashMap<>();
 
     LineRouter(RoutingGrid grid) {
         this.grid = grid;
@@ -26,12 +29,10 @@ class LineRouter {
         this.texts = new TextPlacer(grid);
     }
 
-    /** Keeps the space for the line. Returns null if it does not fit. */
-    Route route(Rect from, Rect to, Line line) {
-        Route route = find(from, to, line, false);
-        if (route != null)
-            reserve(route);
-        return route;
+    void addBox(Rect box) {
+        grid.addBox(box);
+        // The new box may take the space of arrowheads at the boxes around it.
+        usablePorts.clear();
     }
 
     /**
@@ -43,9 +44,12 @@ class LineRouter {
         Set<Port> unusable = new HashSet<>();
         for (int attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
             List<Point> points = line.isLoop() ? loop(from, unusable)
-                    : path(from, to, unusable, mayCross);
+                    : path(from, to, line, unusable, mayCross);
             if (points.isEmpty())
                 return null;
+
+            if (isOnTrunk(line, points))
+                return new Route(points, null, null, true);
 
             Port end = endPort(points);
             Rect endText = line.end() == null ? null : texts.placeAtEnd(points, end, line.end());
@@ -67,19 +71,63 @@ class LineRouter {
     }
 
     /** Keeps later lines away from this one. */
-    void reserve(Route route) {
-        grid.reserve(Port.of(route.points().get(0), route.points().get(1)).headSpace());
-        grid.reserve(endPort(route.points()).headSpace());
-        route.texts().forEach(grid::reserve);
+    void reserve(Line line, Route route) {
+        if (line.trunk() != null)
+            trunks.computeIfAbsent(line.trunk(), key -> new ArrayList<>()).add(route);
+        spaces(route).forEach(grid::reserve);
         route.segments().forEach(grid::reserve);
     }
 
-    private List<Point> path(Rect from, Rect to, Set<Port> unusable,
+    /** Lets later lines use the space of this one again. */
+    void release(Line line, Route route) {
+        if (line.trunk() != null)
+            trunks.get(line.trunk()).remove(route);
+        spaces(route).forEach(grid::release);
+        route.segments().forEach(grid::release);
+        usablePorts.clear();
+    }
+
+    /** What a route needs besides the line itself. */
+    private static List<Rect> spaces(Route route) {
+        Port start = Port.of(route.points().get(0), route.points().get(1));
+        if (route.joins())
+            return List.of(start.headSpace());
+
+        return Stream.concat(Stream.of(start.headSpace(), endPort(route.points()).headSpace()),
+                route.texts()).toList();
+    }
+
+    private List<Point> path(Rect from, Rect to, Line line, Set<Port> unusable,
                              boolean mayCross) {
-        List<Port> endPorts = ports(to);
+        List<Port> endPorts = new ArrayList<>(crossablePorts(to, mayCross));
         endPorts.removeAll(unusable);
-        return mayCross ? search.findAcross(ports(from), endPorts, from.gapTo(to), to)
-                : search.find(ports(from), endPorts, from.gapTo(to), to);
+        return search.find(crossablePorts(from, mayCross), endPorts, trunk(line),
+                from.gapTo(to), to, mayCross);
+    }
+
+    /** A line that may cross others can do so right next to a box. */
+    private List<Port> crossablePorts(Rect box, boolean mayCross) {
+        List<Port> free = ports(box);
+        if (!mayCross || !free.isEmpty())
+            return free;
+
+        return portsWithSpace(box).stream().filter(port -> grid.isUnused(port.headSpace())
+                && grid.isCrossable(stubEnd(port), port.out())).toList();
+    }
+
+    /** The cells of all lines that this one may join. */
+    private BitSet trunk(Line line) {
+        BitSet cells = new BitSet();
+        trunks.getOrDefault(line.trunk(), List.of()).stream()
+                .flatMap(route -> route.segments().stream())
+                .flatMapToInt(grid::cellsOf).forEach(cells::set);
+        return cells;
+    }
+
+    private boolean isOnTrunk(Line line, List<Point> points) {
+        Point end = points.get(points.size() - 1);
+        return trunk(line).get(grid.cell(RoutingGrid.toCell(end.x()),
+                RoutingGrid.toCell(end.y())));
     }
 
     /** A small loop on one side of a box, or nothing if there is no room. */
@@ -121,8 +169,8 @@ class LineRouter {
     }
 
     /**
-     * The places on the edge of a box with enough free space for an arrowhead. Space is never
-     * freed again, so what is unusable once does not have to be checked later.
+     * The places on the edge of a box with enough free space for an arrowhead. What is unusable
+     * once stays so until a line is released.
      */
     private List<Port> ports(Rect box) {
         List<Port> usable = usablePorts.computeIfAbsent(box, this::portsWithSpace);

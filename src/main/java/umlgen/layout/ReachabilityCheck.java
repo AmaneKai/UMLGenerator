@@ -37,10 +37,11 @@ class ReachabilityCheck {
             open[count++] = cell;
         }
 
-        void restart(List<Port> ports) {
+        void restart(List<Port> ports, BitSet cells) {
             next = 0;
             count = 0;
             ports.forEach(port -> reach(grid.cell(port.stubColumn(), port.stubRow())));
+            cells.stream().forEach(this::reach);
         }
 
         boolean hasReached(int cell) {
@@ -66,10 +67,11 @@ class ReachabilityCheck {
         this.end = new Side(grid.cellCount());
     }
 
-    boolean areConnected(List<Port> from, List<Port> to) {
+    /** @param trunk cells of lines that count as part of the second box */
+    boolean areConnected(List<Port> from, List<Port> to, BitSet trunk) {
         round++;
-        start.restart(from);
-        end.restart(to);
+        start.restart(from, new BitSet());
+        end.restart(to, trunk);
         return run();
     }
 

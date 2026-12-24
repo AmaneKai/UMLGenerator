@@ -15,22 +15,13 @@ class RelationText {
 
     /** Such as "Shop has 0..* Order". */
     String sentence(Relation relation) {
-        return names.get(relation.from()) + " " + withoutSubject(relation);
-    }
-
-    List<String> of(List<Relation> relations) {
-        return relations.stream().map(this::withoutSubject).toList();
-    }
-
-    /** Such as "has 0..* Order", for a text inside the box of the first class. */
-    String withoutSubject(Relation relation) {
-        String target = names.get(relation.to());
-        return switch (relation.kind()) {
-            case INHERITANCE -> "extends " + target;
-            case IMPLEMENTATION -> "implements " + target;
-            case DEPENDENCY -> "uses " + target;
-            case ASSOCIATION, AGGREGATION -> "has " + relation.multiplicity() + " " + target;
-            case COMPOSITION -> "owns " + relation.multiplicity() + " " + target;
+        String verb = switch (relation.kind()) {
+            case INHERITANCE -> "extends";
+            case IMPLEMENTATION -> "implements";
+            case DEPENDENCY -> "uses";
+            case ASSOCIATION, AGGREGATION -> "has " + relation.multiplicity();
+            case COMPOSITION -> "owns " + relation.multiplicity();
         };
+        return names.get(relation.from()) + " " + verb + " " + names.get(relation.to());
     }
 }

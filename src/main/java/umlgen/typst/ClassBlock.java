@@ -32,8 +32,6 @@ class ClassBlock {
     private static final double BORDER = 1;
 
     private final ClassModel model;
-    /** Relations written in the box instead of drawn as lines. */
-    private final List<String> writtenRelations;
 
     /** One line of text in a box. */
     private record Row(Member member, String text, boolean isContinued) {
@@ -55,13 +53,10 @@ class ClassBlock {
         List<Row> operations = rows(model.operations());
         double height = headerHeight() + sectionHeight(fields.size())
                 + sectionHeight(operations.size());
-        if (!writtenRelations.isEmpty()) height += sectionHeight(writtenRelations.size());
 
         double rowWidth = Stream.of(fields, operations).flatMap(List::stream)
                 .mapToDouble(Row::width).max().orElse(0);
-        double relationWidth = writtenRelations.stream()
-                .mapToDouble(text -> DiagramFont.REGULAR.width(text, FONT_SIZE)).max().orElse(0);
-        double textWidth = Math.max(headerWidth(), Math.max(rowWidth, relationWidth));
+        double textWidth = Math.max(headerWidth(), rowWidth);
         double width = Math.ceil(textWidth + 2 * PADDING_X) + BORDER;
         return new Box(model.id().value(), new Size(width, height));
     }
@@ -82,23 +77,26 @@ class ClassBlock {
         return Math.max(titleWidth, DiagramFont.REGULAR.width(stereotype(), STEREOTYPE_SIZE));
     }
 
-    String typst(Rect place) {
-        List<String> header = new ArrayList<>();
+    /** Enough for the name alone. */
+    Size headerSize() {
+        return new Size(Math.ceil(headerWidth() + 2 * PADDING_X) + BORDER, headerHeight());
+    }
+
+    String header() {
+        List<String> rows = new ArrayList<>();
         if (model.stereotype() != null) {
-            header.add("stereotype(" + TypstCode.string(stereotype()) + ")");
+            rows.add("stereotype(" + TypstCode.string(stereotype()) + ")");
         }
         String style = model.isAbstract() ? ", style: \"italic\"" : "";
-        header.add("title(" + TypstCode.string(model.name()) + style + ")");
+        rows.add("title(" + TypstCode.string(model.name()) + style + ")");
+        return TypstCode.array(rows);
+    }
 
-        List<String> sections = new ArrayList<>(List.of(TypstCode.array(header),
-                section(model.fields()), section(model.operations())));
-        if (!writtenRelations.isEmpty()) {
-            sections.add(TypstCode.array(writtenRelations.stream().sorted()
-                    .map(text -> "row(" + TypstCode.string(text) + ")").toList()));
-        }
+    String typst(Rect place) {
         String position = Stream.of(place.x(), place.y(), place.width(), place.height())
                 .map(TypstCode::length).collect(Collectors.joining(", "));
-        return "\n#class(" + position + ",\n  " + String.join(",\n  ", sections) + ",\n)\n";
+        return "\n#class(" + position + ",\n  " + String.join(",\n  ", header(),
+                section(model.fields()), section(model.operations())) + ",\n)\n";
     }
 
     private static String section(List<Member> members) {

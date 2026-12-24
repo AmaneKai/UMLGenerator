@@ -12,8 +12,8 @@ class PathSearch {
     private static final int STEP_COST = 1;
     private static final int BEND_COST = 4;
     /** A line goes this many steps further to avoid crossing another one. */
-    private static final int CROSSING_COST = 60;
-    private static final int MOST_CROSSINGS = 8;
+    static final int CROSSING_COST = 200;
+    private static final int MOST_CROSSINGS = 60;
 
     private static final int UNREACHED = Integer.MAX_VALUE;
     private static final int NONE = -1;
@@ -34,24 +34,22 @@ class PathSearch {
         this.reachability = new ReachabilityCheck(grid);
     }
 
-    /** Returns no points if there is no path. */
-    List<Point> find(List<Port> from, List<Port> to, double gap, Rect target) {
-        if (from.isEmpty() || to.isEmpty())
+    /**
+     * Returns no points if there is no path.
+     *
+     * @param trunk    cells of lines where the path may end as well
+     * @param mayCross whether the path may cross others where there is no good way around them
+     */
+    List<Point> find(List<Port> from, List<Port> to, BitSet trunk, double gap, Rect target,
+                     boolean mayCross) {
+        if (from.isEmpty() || to.isEmpty() && trunk.isEmpty())
             return List.of();
 
-        if (!reachability.areConnected(from, to))
+        if (!mayCross && !reachability.areConnected(from, to, trunk))
             return List.of();
 
-        return new Search(from, to, target, highestCost(gap), false).run();
-    }
-
-    /** The same, but the path may cross other lines where there is no good way around them. */
-    List<Point> findAcross(List<Port> from, List<Port> to, double gap, Rect target) {
-        if (from.isEmpty() || to.isEmpty())
-            return List.of();
-
-        double highestCost = highestCost(gap) + MOST_CROSSINGS * CROSSING_COST;
-        return new Search(from, to, target, highestCost, true).run();
+        double highestCost = highestCost(gap) + (mayCross ? MOST_CROSSINGS * CROSSING_COST : 0);
+        return new Search(from, to, trunk, target, highestCost, mayCross).run();
     }
 
     private double highestCost(double gap) {
@@ -64,13 +62,23 @@ class PathSearch {
         private final Map<Integer, Port> goals = new HashMap<>();
         /** A quick check that spares most cells the slower lookup in the goals. */
         private final BitSet goalCells = new BitSet();
-        private final Rect target;
+        private final BitSet trunk;
+        // The part of the page with all places where the path may end.
+        private int left;
+        private int right;
+        private int top;
+        private int bottom;
         private final double highestCost;
         private final boolean mayCross;
 
-        Search(List<Port> from, List<Port> to, Rect target, double highestCost,
+        Search(List<Port> from, List<Port> to, BitSet trunk, Rect target, double highestCost,
                boolean mayCross) {
-            this.target = target;
+            this.trunk = trunk;
+            left = RoutingGrid.toCell(target.x());
+            right = RoutingGrid.toCell(target.right());
+            top = RoutingGrid.toCell(target.y());
+            bottom = RoutingGrid.toCell(target.bottom());
+            trunk.stream().forEach(this::include);
             this.highestCost = highestCost;
             this.mayCross = mayCross;
             startRound();
@@ -86,6 +94,13 @@ class PathSearch {
             }
         }
 
+        private void include(int cell) {
+            left = Math.min(left, grid.column(cell));
+            right = Math.max(right, grid.column(cell));
+            top = Math.min(top, grid.row(cell));
+            bottom = Math.max(bottom, grid.row(cell));
+        }
+
         List<Point> run() {
             while (!open.isEmpty()) {
                 int state = open.firstState();
@@ -94,7 +109,8 @@ class PathSearch {
                 if (isOutdated)
                     continue;
 
-                if (goalCells.get(cell(state)) && goals.containsKey(state))
+                // Cells of a trunk are only ever entered to end there.
+                if (trunk.get(cell(state)) || isGoal(state))
                     return pathTo(state);
 
                 for (Heading heading : HEADINGS)
@@ -102,6 +118,10 @@ class PathSearch {
             }
 
             return List.of();
+        }
+
+        private boolean isGoal(int state) {
+            return goalCells.get(cell(state)) && goals.containsKey(state);
         }
 
         private void continueFrom(int state, Heading heading) {
@@ -120,8 +140,9 @@ class PathSearch {
                 return;
 
             int next = grid.cell(column, row);
-            boolean crosses = grid.hasLine(next);
-            if (grid.isNearBox(next))
+            boolean joins = trunk.get(next);
+            boolean crosses = !joins && grid.hasLine(next);
+            if (grid.isNearBox(next) || joins && !grid.isJoinable(next, heading))
                 return;
             if (crosses && !(mayCross && grid.isCrossable(next, heading)))
                 return;
@@ -147,16 +168,14 @@ class PathSearch {
         private int leastCostFrom(int cell) {
             int column = grid.column(cell);
             int row = grid.row(cell);
-            int dx = Math.max(RoutingGrid.toCell(target.x()) - column,
-                    column - RoutingGrid.toCell(target.right()));
-            int dy = Math.max(RoutingGrid.toCell(target.y()) - row,
-                    row - RoutingGrid.toCell(target.bottom()));
+            int dx = Math.max(left - column, column - right);
+            int dy = Math.max(top - row, row - bottom);
             return Math.max(0, Math.max(0, dx) + Math.max(0, dy) - Port.STUB);
         }
 
         private List<Point> pathTo(int goal) {
             Deque<Point> points = new ArrayDeque<>();
-            points.addFirst(goals.get(goal).edge());
+            points.addFirst(trunk.get(cell(goal)) ? point(cell(goal)) : goals.get(goal).edge());
             int state = goal;
             while (previous[state] != NONE) {
                 int before = previous[state];

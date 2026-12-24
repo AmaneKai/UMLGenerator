@@ -14,16 +14,16 @@ import umlgen.model.*;
  */
 record DiagramGroups(List<ClassDiagram> connected, List<ClassModel> lone) {
     static DiagramGroups of(ClassDiagram diagram) {
-        Map<ClassId, ClassId> groups = LinePriorities.groups(diagram.relations());
+        ConnectedClasses groups = ConnectedClasses.by(diagram.relations());
         List<ClassModel> lone = diagram.classes().stream()
-                .filter(model -> !groups.containsKey(model.id())).toList();
+                .filter(model -> !groups.hasRelation(model.id())).toList();
 
         Map<ClassId, List<ClassModel>> classes = diagram.classes().stream()
-                .filter(model -> groups.containsKey(model.id()))
-                .collect(Collectors.groupingBy(model -> groups.get(model.id()),
+                .filter(model -> groups.hasRelation(model.id()))
+                .collect(Collectors.groupingBy(model -> groups.group(model.id()),
                         LinkedHashMap::new, Collectors.toList()));
         Map<ClassId, List<Relation>> relations = diagram.relations().stream()
-                .collect(Collectors.groupingBy(relation -> groups.get(relation.from())));
+                .collect(Collectors.groupingBy(relation -> groups.group(relation.from())));
         List<ClassDiagram> connected = classes.keySet().stream()
                 .map(group -> new ClassDiagram(classes.get(group), relations.get(group)))
                 .toList();

@@ -23,13 +23,14 @@ class GroupedDrawingTest {
 
         List<Rect> boxes = drawing.layout().boxes();
         for (int i = 0; i < classes.size(); i++) {
-            double needed = new ClassBlock(classes.get(i), List.of()).box().size().width();
+            double needed = new ClassBlock(classes.get(i)).box().size().width();
             assertTrue(boxes.get(i).width() >= needed);
             if (i > 0) assertTrue(boxes.get(i).width() > boxes.get(i - 1).width());
         }
-        assertEquals(Set.copyOf(relations), Set.copyOf(drawing.drawn()));
+        List<Relation> drawn = drawing.lines().stream().map(RelationLine::getRelation).toList();
+        assertEquals(Set.copyOf(relations), Set.copyOf(drawn));
         for (int i = 0; i < relations.size(); i++) {
-            Relation relation = drawing.drawn().get(i);
+            Relation relation = drawn.get(i);
             List<Point> points = drawing.layout().routes().get(i).points();
             assertTouches(boxes.get(indexOf(classes, relation.from())), points.get(0));
             assertTouches(boxes.get(indexOf(classes, relation.to())),
@@ -39,7 +40,7 @@ class GroupedDrawingTest {
 
     @Test
     void aDiagramWithoutClassesIsEmpty() {
-        assertEquals(List.of(), GroupedDrawing.of(new ClassDiagram(List.of(), List.of())).drawn());
+        assertEquals(List.of(), GroupedDrawing.of(new ClassDiagram(List.of(), List.of())).lines());
     }
 
     private static void assertTouches(Rect box, Point point) {

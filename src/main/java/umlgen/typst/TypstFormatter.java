@@ -1,5 +1,7 @@
 package umlgen.typst;
 
+import java.util.*;
+
 import lombok.experimental.*;
 
 import umlgen.layout.*;
@@ -13,18 +15,22 @@ public class TypstFormatter {
         Layout layout = drawing.layout();
         StringBuilder document = new StringBuilder(TypstTemplate.of(theme, layout));
         RelationText texts = new RelationText(diagram.classes());
-        for (int i = 0; i < drawing.drawn().size(); i++) {
-            Relation relation = drawing.drawn().get(i);
+        for (int i = 0; i < drawing.lines().size(); i++) {
+            RelationLine line = drawing.lines().get(i);
             // Coordinates alone do not tell which line to change when correcting one by hand.
-            document.append("\n// ").append(texts.sentence(relation)).append('\n')
-                    .append(new RelationLine(relation).typst(layout.routes().get(i)));
+            document.append("\n// ").append(texts.sentence(line.getRelation())).append('\n')
+                    .append(line.typst(layout.routes().get(i), drawing.gaps(i)));
         }
 
-        for (int i = 0; i < diagram.classes().size(); i++) {
-            ClassModel model = diagram.classes().get(i);
-            document.append(new ClassBlock(model, texts.of(drawing.writtenIn(model)))
-                    .typst(layout.boxes().get(i)));
+        Iterator<Rect> places = layout.boxes().iterator();
+        Map<ClassId, Rect> full = new HashMap<>();
+        for (ClassModel model : diagram.classes()) {
+            Rect place = places.next();
+            full.put(model.id(), place);
+            document.append(new ClassBlock(model).typst(place));
         }
+        for (ClassCopy copy : drawing.copies())
+            document.append(copy.typst(places.next(), full.get(copy.model().id())));
 
         return document.toString();
     }

@@ -10,6 +10,11 @@ public record Rect(double x, double y, double width, double height) {
         return new Rect(x + way.x(), y + way.y(), width, height);
     }
 
+    /** With this much more on every side. */
+    Rect grownBy(double space) {
+        return new Rect(x - space, y - space, width + 2 * space, height + 2 * space);
+    }
+
     double right() {
         return x + width;
     }
