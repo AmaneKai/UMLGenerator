@@ -26,10 +26,12 @@ class GroupedDrawing {
         }
 
         List<Relation> drawn = drawings.stream().flatMap(part -> part.drawn().stream()).toList();
-        Map<ClassId, List<String>> written = new HashMap<>();
-        drawings.forEach(part -> written.putAll(part.written()));
+        List<Relation> written = drawings.stream()
+                .flatMap(part -> part.written().stream()).toList();
         return new Drawing(drawn, written,
-                inOrder(PagePacker.pack(parts, 0), classes, diagram.classes()));
+                inOrder(PagePacker.pack(parts, 0), classes, diagram.classes()),
+                drawings.stream().mapToInt(Drawing::crossings).sum(),
+                drawings.stream().mapToInt(Drawing::groups).sum());
     }
 
     /** The same layout, with the boxes in the order of the diagram. */

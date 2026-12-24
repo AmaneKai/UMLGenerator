@@ -9,8 +9,8 @@ import umlgen.model.*;
 /**
  * Draws a diagram without crossings, by writing the relations that do not fit into their classes.
  * That changes the boxes and leaves more room for the other lines, so it is repeated, moving only
- * some of them each time, until everything fits. How well that goes depends on where the boxes
- * start, so all of it is tried several times.
+ * some of them each time, until everything fits. Then those that do fit after all are drawn again.
+ * How well that goes depends on where the boxes start, so all of it is tried several times.
  */
 class CrossingFreeDrawing {
     /** Random starts for each round. */
@@ -21,19 +21,22 @@ class CrossingFreeDrawing {
     private static final int RELATIONS_TIMES_TRIES = 480;
     /** Up to this many are moved at once. Of more, only half, since the rest may fit after that. */
     private static final int FEW = 4;
-    /** With at most this part of the lines missing, the rest is kept as it is. */
-    private static final double NEARLY_DONE = 0.05;
+    /**
+     * With at most this part of the lines missing, the rest is kept as it is. Lower takes longer,
+     * and gives up more lines that would have fit.
+     */
+    private static final double NEARLY_DONE = 0.25;
 
     private final List<ClassModel> classes;
     private final RandomStarts starts;
-    private final Map<ClassId, String> names;
+    private final RelationText texts;
     private final List<Relation> drawn;
-    private final Map<ClassId, List<String>> written = new HashMap<>();
+    private final List<Relation> written = new ArrayList<>();
 
     private CrossingFreeDrawing(ClassDiagram diagram, RandomStarts starts) {
         this.classes = diagram.classes();
         this.starts = starts;
-        this.names = classes.stream().collect(Collectors.toMap(ClassModel::id, ClassModel::name));
+        this.texts = new RelationText(classes);
         this.drawn = new ArrayList<>(diagram.relations());
     }
 
@@ -55,30 +58,38 @@ class CrossingFreeDrawing {
         while (true) {
             List<LinePriority> priorities = LinePriorities.of(drawn);
             RoutingAttempt attempt = CrossingFreeLayout.layout(input(), priorities, starts);
-            if (attempt.isComplete()) return new Drawing(drawn, written, attempt.layout());
+            if (attempt.isComplete()) return finished(attempt.layout());
 
             // Always writes at least one, so this ends when no lines are left at the latest.
             List<Integer> missing = attempt.missing();
-            List<Integer> spare = LinePriorities.spare(drawn, missing);
             boolean isNearlyDone = missing.size() <= Math.max(FEW, drawn.size() * NEARLY_DONE);
-            if (!isNearlyDone || spare.size() < missing.size()) {
-                write(selectToWrite(missing, spare, priorities));
+            if (!isNearlyDone) {
+                write(selectToWrite(missing, LinePriorities.spare(drawn, missing), priorities));
                 continue;
             }
 
             // All others fit already, so the boxes can stay about where they are.
-            write(spare);
+            write(missing);
             RoutingAttempt finished = CrossingFreeLayout.layoutNear(
                     input(), LinePriorities.of(drawn), attempt.layout());
-            if (finished.isComplete()) return new Drawing(drawn, written, finished.layout());
+            if (finished.isComplete()) return finished(finished.layout());
         }
     }
 
+    private Drawing finished(Layout layout) {
+        return new LineRestorer(this::boxes, layout, drawn, written).restore();
+    }
+
     private LayoutInput input() {
-        return new LayoutInput(
-                classes.stream().map(model -> new ClassBlock(model,
-                        written.getOrDefault(model.id(), List.of())).box()).toList(),
+        return new LayoutInput(boxes(written),
                 drawn.stream().map(relation -> new RelationLine(relation).line()).toList());
+    }
+
+    private List<Box> boxes(List<Relation> written) {
+        Map<ClassId, List<Relation>> byClass = written.stream()
+                .collect(Collectors.groupingBy(Relation::from));
+        return classes.stream().map(model -> new ClassBlock(model,
+                texts.of(byClass.getOrDefault(model.id(), List.of()))).box()).toList();
     }
 
     private List<Integer> selectToWrite(List<Integer> missing, List<Integer> spare,
@@ -99,20 +110,7 @@ class CrossingFreeDrawing {
     private void write(List<Integer> lines) {
         // From the last one, so that the numbers of the others stay the same.
         for (int line : lines.stream().sorted(Comparator.reverseOrder()).toList()) {
-            Relation relation = drawn.remove(line);
-            written.computeIfAbsent(relation.from(), id -> new ArrayList<>())
-                    .add(inWords(relation));
+            written.add(drawn.remove(line));
         }
-    }
-
-    private String inWords(Relation relation) {
-        String target = names.get(relation.to());
-        return switch (relation.kind()) {
-            case INHERITANCE -> "extends " + target;
-            case IMPLEMENTATION -> "implements " + target;
-            case DEPENDENCY -> "uses " + target;
-            case ASSOCIATION, AGGREGATION -> "has " + relation.multiplicity() + " " + target;
-            case COMPOSITION -> "owns " + relation.multiplicity() + " " + target;
-        };
     }
 }

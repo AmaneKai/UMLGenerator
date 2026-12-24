@@ -47,6 +47,19 @@ class TypstFormatterTest {
         assertTrue(drawn >= count - 1, "too few lines to connect all classes: " + drawn);
     }
 
+    @Test
+    void everyLineSaysWhichClassesItConnects() {
+        List<String> lines = format(Theme.LIGHT).lines().toList();
+
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).startsWith("#edge("))
+                assertTrue(lines.get(i - 1).startsWith("// "), "nothing above " + lines.get(i));
+        }
+        int comment = lines.indexOf("// Account<T extends Comparable<T>> owns 0..* Transaction");
+        assertTrue(comment >= 0, "no comment for the transactions");
+        assertTrue(lines.get(comment + 2).startsWith("#shape(fill: ink, "));
+    }
+
     private static ClassId id(int number) {
         return new ClassId("c" + number);
     }
