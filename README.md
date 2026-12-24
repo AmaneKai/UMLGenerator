@@ -47,9 +47,9 @@ If it needs libraries, give them to `javac` with `-cp "libs/*"`, and to this too
 ## Design
 
 - **Nothing overlaps:** boxes and labels keep clear of each other.
-- **Lines stay readable:** they are only horizontal and vertical, and never run through a box or
-  across each other. A relation that does not fit is written inside its class instead, such as
-  `uses Product`.
+- **Lines stay readable:** they are only horizontal and vertical, and never run through a box. A
+  relation that would cross another line is written inside its class instead, such as
+  `uses Product`. Lines only cross where related classes would otherwise look unrelated.
 - **Related classes stay together:** classes push apart while lines pull them together, so they
   form groups.
 - **Picks the best of many:** the layout with the least empty space and fewest relations written
@@ -89,6 +89,25 @@ The number at the end of a line says how many objects the field refers to:
 | `1` | A plain field |
 | `0..1` | An `Optional` |
 | `0..*` | A collection, map or array |
+
+## Correcting the Diagram
+
+Some things are a guess, such as who owns an object. They can be corrected in the `.typ` file that
+is written next to every diagram:
+
+1. Copy it to another name, such as `uml-final.typ`, since the next run **replaces it**.
+2. Search for the class. Above every line is a comment such as `// Shop owns 0..* Order`.
+3. Change what follows it, then compile it as shown under [Development](#development).
+
+| To | Do this |
+| :- | :------ |
+| Make a filled diamond hollow | Remove `fill: ink, ` from its `#shape(...)` |
+| Make a hollow diamond filled | Add `fill: ink, ` at the start of its `#shape(...)` |
+| Change a number | Change the text in its `#label(...)` |
+| Remove a line | Delete everything from its comment to the next one |
+| Change a member | Change its text in the `#class(...)` block |
+
+Boxes and lines have fixed positions, so a line does not follow a box that is moved.
 
 ## Plain Text
 
