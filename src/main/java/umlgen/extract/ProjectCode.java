@@ -8,7 +8,8 @@ import org.objectweb.asm.tree.*;
 
 /** The code of all classes in the project, and which method or field a name in it leads to. */
 class ProjectCode {
-    private static final String LIBRARY = "java/";
+    /** Libraries with methods that are known to do what their names say. */
+    private static final List<String> LIBRARIES = List.of("java/", "javafx/collections/");
 
     private final Map<String, ClassNode> classes = new LinkedHashMap<>();
     private final Map<String, Set<String>> children = new HashMap<>();
@@ -25,7 +26,7 @@ class ProjectCode {
     }
 
     static boolean isLibrary(String owner) {
-        return owner.startsWith(LIBRARY);
+        return LIBRARIES.stream().anyMatch(owner::startsWith);
     }
 
     Collection<ClassNode> classes() {

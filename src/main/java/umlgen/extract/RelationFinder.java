@@ -14,6 +14,11 @@ class RelationFinder {
     private static final Set<String> ONLY_ABOUT = Set.of("java.lang.Class",
             "java.util.Comparator", "javafx.scene.control.TableColumn");
 
+    /** Hold one object or none, even though some of them can also be looped over. */
+    private static final Set<String> AT_MOST_ONE = Set.of("java.util.Optional",
+            "com.google.common.base.Optional", "io.vavr.control.Option", "io.vavr.control.Try",
+            "io.vavr.control.Either", "io.vavr.control.Validation");
+
     /** Only finds relations to the known classes. */
     static List<Relation> find(Class<?> source, Set<Class<?>> known, KeptObjects kept) {
         BytecodeReferences.References references = BytecodeReferences.of(source);
@@ -180,12 +185,11 @@ class RelationFinder {
     }
 
     private static Multiplicity multiplicityInside(Class<?> container, Multiplicity outside) {
+        if (AT_MOST_ONE.contains(container.getName()))
+            return outside == Multiplicity.ONE ? Multiplicity.OPTIONAL : outside;
+
         boolean holdsMany = Iterable.class.isAssignableFrom(container)
                 || Map.class.isAssignableFrom(container) || givesMany(container);
-        if (holdsMany)
-            return Multiplicity.MANY;
-
-        boolean isOptional = container == Optional.class && outside == Multiplicity.ONE;
-        return isOptional ? Multiplicity.OPTIONAL : outside;
+        return holdsMany ? Multiplicity.MANY : outside;
     }
 }

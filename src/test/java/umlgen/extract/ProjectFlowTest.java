@@ -36,6 +36,7 @@ class ProjectFlowTest {
         "FilledBySubclass, COMPOSITION",
         "FilledByAnonymous, COMPOSITION",
         "MakesOne, COMPOSITION",
+        "FillsObservable, COMPOSITION",
         // Made by someone else, who hands them over or still has them
         "GetsMany, AGGREGATION",
         "BorrowsMany, AGGREGATION",
@@ -55,6 +56,13 @@ class ProjectFlowTest {
         ClassId user = new ClassId(SHOP + ".StartsInAnonymous");
         assertTrue(diagram.relations().contains(new Relation(Relation.Kind.DEPENDENCY, user,
                 ClassId.of(Shelf.class), null)));
+    }
+
+    @Test
+    void anOptionOfALibraryHoldsAtMostOne() {
+        ClassId holder = new ClassId(SHOP + ".HasOption");
+        assertTrue(diagram.relations().contains(new Relation(Relation.Kind.ASSOCIATION, holder,
+                ClassId.of(Part.class), Multiplicity.OPTIONAL)));
     }
 
     @ParameterizedTest
