@@ -28,8 +28,8 @@ class Options {
               --hide-methods     only draw fields
               --dark             light lines and text on a dark page
 
-            Lines never cross. A relationship whose line does not fit is written inside the class
-            instead. Big projects can take a few minutes.
+            A relationship whose line would cross another is written inside the class instead,
+            unless related classes would look unrelated. Big projects can take a minute.
             """.formatted(File.pathSeparator);
 
     private static final Set<String> EXTENSIONS = Set.of("typ", "pdf", "svg", "png");

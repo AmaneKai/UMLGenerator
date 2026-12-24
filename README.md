@@ -87,7 +87,7 @@ The number at the end of a line says how many objects the field refers to:
 | Number | Field |
 | :----- | :---- |
 | `1` | A plain field |
-| `0..1` | An `Optional` |
+| `0..1` | An `Optional`, or the same from Guava or Vavr |
 | `0..*` | A collection, map or array |
 
 ## Correcting the Diagram
