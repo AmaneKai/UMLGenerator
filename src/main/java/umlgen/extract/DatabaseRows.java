@@ -89,15 +89,23 @@ class DatabaseRows extends Interpreter<DatabaseRows.Origin> {
     public Origin naryOperation(AbstractInsnNode code, List<? extends Origin> values) {
         // Such as converting or joining values, after which they still come from the database.
         boolean isRead = values.stream().anyMatch(Origin::isRead);
-        if (code instanceof InvokeDynamicInsnNode || !(code instanceof MethodInsnNode call))
+        if (code instanceof InvokeDynamicInsnNode dynamic)
+            return new Origin(Type.getReturnType(dynamic.desc).getSize(), isRead);
+        if (!(code instanceof MethodInsnNode call))
             return new Origin(1, isRead);
 
-        boolean isWrite = call.name.equals(CONSTRUCTOR) || call.name.startsWith(WRITE);
+        boolean isInstance = call.getOpcode() != Opcodes.INVOKESTATIC;
+        boolean isWrite = isInstance && (call.name.equals(CONSTRUCTOR) || isSetter(call.name));
         if (isWrite && values.stream().skip(1).anyMatch(Origin::isRead))
             found.add(call.owner);
 
         boolean isRow = call.owner.equals(RESULTS) && call.name.startsWith(READ);
         return new Origin(Type.getReturnType(call.desc).getSize(), isRead || isRow);
+    }
+
+    private static boolean isSetter(String name) {
+        return name.equals(WRITE) || (name.startsWith(WRITE) && name.length() > WRITE.length()
+                && Character.isUpperCase(name.charAt(WRITE.length())));
     }
 
     @Override

@@ -188,6 +188,43 @@ class KeptObjectsTest {
         assertEquals(Relation.Kind.AGGREGATION, kindOfItems(holder));
     }
 
+    static class FluentItem extends Item {
+        FluentItem withName(String name) {
+            this.name = name;
+            return this;
+        }
+    }
+
+    static class KeepsFluent {
+        final List<Item> items = new ArrayList<>();
+
+        void add(String name) {
+            items.add(new FluentItem().withName(name));
+        }
+    }
+
+    static class MutatesClonedArray {
+        final List<Item> items = new ArrayList<>();
+
+        Item[] withExtra() {
+            Item[] copy = items.toArray(new Item[1]);
+            copy[0] = new Item();
+            return copy;
+        }
+    }
+
+    @Test
+    void fluentReturnThisPreservesComposition() {
+        Set<Class<?>> known = Set.of(KeepsFluent.class, Item.class, FluentItem.class);
+        KeptObjects kept = new KeptObjects(known);
+        assertTrue(kept.areMadeFor(KeepsFluent.class, "items", Item.class));
+    }
+
+    @Test
+    void mutatingToArrayCopyIsNotComposition() {
+        assertEquals(Relation.Kind.AGGREGATION, kindOfItems(MutatesClonedArray.class));
+    }
+
     /** Keeps new items in one list, and given ones in another. */
     static class HasTwoLists {
         final List<Item> made = new ArrayList<>(List.of(new Item()));

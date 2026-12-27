@@ -12,17 +12,24 @@ class ProjectCode {
     private static final List<String> LIBRARIES = List.of("java/", "javafx/collections/");
 
     private final Map<String, ClassNode> classes = new LinkedHashMap<>();
+    private final Map<Class<?>, List<ClassNode>> byClass = new HashMap<>();
     private final Map<String, Set<String>> children = new HashMap<>();
 
     ProjectCode(Collection<Class<?>> known) {
         for (Class<?> source : known) {
-            ClassFile.readWithLocal(source).forEach(found -> classes.put(found.name, found));
+            List<ClassNode> code = ClassFile.readWithLocal(source);
+            byClass.put(source, code);
+            code.forEach(found -> classes.put(found.name, found));
         }
 
         for (ClassNode found : classes.values()) {
             parents(found).forEach(parent -> children
                     .computeIfAbsent(parent, unused -> new LinkedHashSet<>()).add(found.name));
         }
+    }
+
+    List<ClassNode> codeOf(Class<?> source) {
+        return byClass.getOrDefault(source, List.of());
     }
 
     static boolean isLibrary(String owner) {
@@ -46,7 +53,7 @@ class ProjectCode {
     Set<String> implementations(String owner, String method, boolean isExact) {
         Set<String> found = new LinkedHashSet<>();
         ancestors(owner).filter(name -> hasMethod(name, method)).findFirst().ifPresent(found::add);
-        if (!isExact && !found.isEmpty()) {
+        if (!isExact && classes.containsKey(owner)) {
             withSubclasses(owner).stream()
                     .filter(name -> hasMethod(name, method)).forEach(found::add);
         }
@@ -67,13 +74,25 @@ class ProjectCode {
                 .anyMatch(declared -> (declared.name + declared.desc).equals(method));
     }
 
-    /** The class itself, then the classes and interfaces above it that are in the project. */
+    /** The class itself, its superclass chain, then interfaces above it that are in the project. */
     private Stream<String> ancestors(String name) {
         if (!classes.containsKey(name))
             return Stream.empty();
 
-        return reachable(name, current -> parents(classes.get(current))
-                .filter(classes::containsKey).toList()).stream();
+        Set<String> ordered = new LinkedHashSet<>();
+        for (String current = name; current != null && classes.containsKey(current)
+                && ordered.add(current); ) {
+            current = classes.get(current).superName;
+        }
+        Deque<String> open = new ArrayDeque<>(ordered);
+        while (!open.isEmpty()) {
+            ClassNode current = classes.get(open.poll());
+            for (String parent : current.interfaces) {
+                if (classes.containsKey(parent) && ordered.add(parent))
+                    open.add(parent);
+            }
+        }
+        return ordered.stream();
     }
 
     private static Stream<String> parents(ClassNode child) {

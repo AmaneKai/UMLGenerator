@@ -15,32 +15,52 @@ class LinePath {
 
     /** @param gaps places on the line that stay empty */
     static String of(List<Point> points, List<Point> gaps) {
-        if (points.isEmpty())
-            throw new IllegalArgumentException("a line without points");
+        if (points.size() < 2)
+            throw new IllegalArgumentException("a line needs at least two points");
 
         List<String> parts = new ArrayList<>(List.of(move(points.get(0))));
         for (int i = 1; i < points.size(); i++) {
             Point start = points.get(i - 1);
             Point end = points.get(i);
-            gaps.stream().filter(gap -> isBetween(gap, start, end))
-                    .sorted(Comparator.comparingDouble(gap -> distance(start, gap)))
-                    .forEach(gap -> parts.addAll(interruption(start, end, gap)));
-            parts.add(line(end));
+            double length = distance(start, end);
+            if (length < TOLERANCE)
+                continue;
+
+            List<double[]> merged = mergedGaps(start, end, length, gaps);
+            for (double[] gap : merged) {
+                parts.add(line(between(start, end, gap[0] / length)));
+                parts.add(move(between(start, end, gap[1] / length)));
+            }
+            if (merged.isEmpty() || merged.get(merged.size() - 1)[1] < length)
+                parts.add(line(end));
         }
         return String.join(", ", parts);
+    }
+
+    private static List<double[]> mergedGaps(Point start, Point end, double length,
+                                             List<Point> gaps) {
+        List<double[]> intervals = gaps.stream()
+                .filter(gap -> isBetween(gap, start, end))
+                .mapToDouble(gap -> distance(start, gap))
+                .sorted()
+                .mapToObj(at -> new double[]{Math.max(0, at - HALF_GAP),
+                        Math.min(length, at + HALF_GAP)})
+                .toList();
+        List<double[]> merged = new ArrayList<>();
+        for (double[] interval : intervals) {
+            if (!merged.isEmpty() && interval[0] <= merged.get(merged.size() - 1)[1]) {
+                double[] previous = merged.get(merged.size() - 1);
+                previous[1] = Math.max(previous[1], interval[1]);
+            } else {
+                merged.add(interval);
+            }
+        }
+        return merged;
     }
 
     private static boolean isBetween(Point point, Point start, Point end) {
         double detour = distance(start, point) + distance(point, end) - distance(start, end);
         return detour < TOLERANCE;
-    }
-
-    /** Ends the line just before the gap, and continues it just after. */
-    private static List<String> interruption(Point start, Point end, Point gap) {
-        double length = distance(start, end);
-        double at = distance(start, gap);
-        return List.of(line(between(start, end, Math.max(0, at - HALF_GAP) / length)),
-                move(between(start, end, Math.min(length, at + HALF_GAP) / length)));
     }
 
     private static double distance(Point a, Point b) {

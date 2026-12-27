@@ -20,13 +20,12 @@ record Port(int column, int row, Heading out) {
     }
 
     private static Heading heading(Point from, Point to) {
-        if (to.x() > from.x())
-            return Heading.RIGHT;
+        double dx = to.x() - from.x();
+        double dy = to.y() - from.y();
+        if (Math.abs(dx) >= Math.abs(dy))
+            return dx >= 0 ? Heading.RIGHT : Heading.LEFT;
 
-        if (to.x() < from.x())
-            return Heading.LEFT;
-
-        return to.y() > from.y() ? Heading.DOWN : Heading.UP;
+        return dy >= 0 ? Heading.DOWN : Heading.UP;
     }
 
     int stubColumn() {
@@ -43,11 +42,20 @@ record Port(int column, int row, Heading out) {
 
     /** The space for an arrowhead or diamond, just outside the box. */
     Rect headSpace() {
+        return headSpace(edge(), out);
+    }
+
+    /** The space for an arrowhead or diamond at exact (possibly non-grid) coordinates. */
+    static Rect headSpace(Point edge, Point outside) {
+        return headSpace(edge, heading(edge, outside));
+    }
+
+    private static Rect headSpace(Point edge, Heading out) {
         int length = STUB * RoutingGrid.SPACING - 2 * HEAD_INSET;
         double middle = HEAD_INSET + length / 2.0;
         Size size = out.isHorizontal() ? new Size(length, 2 * HEAD_HALF)
                 : new Size(2 * HEAD_HALF, length);
-        return Rect.centeredAt(edge().x() + out.getDx() * middle,
-                edge().y() + out.getDy() * middle, size);
+        return Rect.centeredAt(edge.x() + out.getDx() * middle,
+                edge.y() + out.getDy() * middle, size);
     }
 }

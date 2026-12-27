@@ -68,19 +68,20 @@ class ReachabilityCheck {
     }
 
     /** @param trunk cells of lines that count as part of the second box */
-    boolean areConnected(List<Port> from, List<Port> to, BitSet trunk) {
+    boolean areConnected(List<Port> from, List<Port> to, BitSet trunk, boolean mayCross) {
         round++;
         start.restart(from, new BitSet());
         end.restart(to, trunk);
-        return run();
+        return run(mayCross);
     }
 
-    private boolean run() {
+    private boolean run(boolean mayCross) {
         if (start.meets(end))
             return true;
 
         while (!start.isDone() && !end.isDone()) {
-            if (meetsWhenContinued(start, end) || meetsWhenContinued(end, start))
+            if (meetsWhenContinued(start, end, mayCross)
+                    || meetsWhenContinued(end, start, mayCross))
                 return true;
         }
 
@@ -88,7 +89,7 @@ class ReachabilityCheck {
     }
 
     /** Reaches the cells around the next open one, and tells if the other side has been there. */
-    private boolean meetsWhenContinued(Side side, Side other) {
+    private boolean meetsWhenContinued(Side side, Side other, boolean mayCross) {
         int cell = side.open[side.next++];
         for (Heading heading : HEADINGS) {
             int column = grid.column(cell) + heading.getDx();
@@ -100,7 +101,8 @@ class ReachabilityCheck {
             if (other.hasReached(next))
                 return true;
 
-            if (!grid.isNearBox(next) && !grid.hasLine(next))
+            if (!grid.isNearBox(next)
+                    && (!grid.hasLine(next) || mayCross && grid.isCrossable(next, heading)))
                 side.reach(next);
         }
 

@@ -23,18 +23,29 @@ class BytecodeReferences {
     record References(Set<ClassId> mentioned, List<String> methods) {}
 
     static References of(Class<?> source) {
+        return of(source, ClassFile.readWithLocal(source));
+    }
+
+    static References of(Class<?> source, List<ClassNode> code) {
         References found = new References(new HashSet<>(), new ArrayList<>());
-        List<ClassNode> code = ClassFile.readWithLocal(source);
         if (code.isEmpty())
             return found;
 
         code.get(0).methods.forEach(method -> found.methods().add(method.name + method.desc));
-        code.forEach(part -> part.accept(new UsesOnly(new MentionCollector(found))));
-
-        Set<String> listed = ClassFile.listed(source);
-        listed.removeAll(relatives(code.get(0)));
-        listed.stream().map(BytecodeReferences::classId).forEach(found.mentioned()::add);
+        for (ClassNode part : code) {
+            part.accept(new UsesOnly(new MentionCollector(found)));
+            Set<String> listed = ClassFile.listed(source, part.name);
+            listed.removeAll(relatives(part));
+            listed.stream()
+                    .filter(BytecodeReferences::isClassName)
+                    .map(BytecodeReferences::classId)
+                    .forEach(found.mentioned()::add);
+        }
         return found;
+    }
+
+    private static boolean isClassName(String internalName) {
+        return internalName != null && !internalName.isBlank() && !internalName.startsWith("[");
     }
 
     /** Classes that are listed because of where they are declared, and not because of a use. */

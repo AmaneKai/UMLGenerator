@@ -42,8 +42,9 @@ public class BoxAdder {
 
     /** The nearest ones first. */
     private static List<Rect> placesAround(Rect box, Size size) {
-        double width = RoutingGrid.roundUp(size.width());
-        double height = RoutingGrid.roundUp(size.height());
+        double minimum = 2 * RoutingGrid.SPACING;
+        double width = Math.max(minimum, RoutingGrid.roundUp(size.width()));
+        double height = Math.max(minimum, RoutingGrid.roundUp(size.height()));
         List<Rect> places = new ArrayList<>();
         for (double x = box.x() - width - FARTHEST; x <= box.right() + FARTHEST; x += STEP) {
             for (double y = box.y() - height - FARTHEST; y <= box.bottom() + FARTHEST; y += STEP)

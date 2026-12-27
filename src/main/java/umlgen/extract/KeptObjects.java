@@ -20,10 +20,14 @@ class KeptObjects {
     private final Map<String, Class<?>> known;
 
     KeptObjects(Set<Class<?>> known) {
-        this.known = known.stream()
-                .collect(Collectors.toMap(KeptObjects::fileName, found -> found));
+        this.known = known.stream().collect(Collectors.toMap(
+                KeptObjects::fileName, found -> found, (first, second) -> first));
         this.project = new ProjectCode(known);
         this.project.classes().forEach(this::follow);
+    }
+
+    List<ClassNode> codeOf(Class<?> source) {
+        return project.codeOf(source);
     }
 
     /** Whether new objects of the target class, or a subclass, end up in the field. */
@@ -36,7 +40,7 @@ class KeptObjects {
         return flow.createdIn(new InField(fileName(owner), field), family).stream()
                 .filter(made -> !rows.found().contains(made))
                 .map(known::get)
-                .anyMatch(made -> made != null && target.isAssignableFrom(made));
+                .anyMatch(made -> made != null && !made.isEnum() && target.isAssignableFrom(made));
     }
 
     private void follow(ClassNode source) {
@@ -45,7 +49,7 @@ class KeptObjects {
                 new Analyzer<>(new FlowInterpreter(project, source.name, method, flow))
                         .analyze(source.name, method);
                 rows.search(source, method);
-            } catch (AnalyzerException e) {
+            } catch (AnalyzerException | IndexOutOfBoundsException | IllegalArgumentException e) {
                 System.err.println("warning: could not follow " + source.name + "."
                         + method.name + " (" + e.getMessage() + ")");
             }

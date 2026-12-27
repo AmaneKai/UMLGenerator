@@ -31,6 +31,8 @@ class MagneticField {
     /** @param restDistance where push and pull cancel out */
     Centers settle(Random random, double restDistance) {
         int count = graph.boxCount();
+        if (count == 0)
+            return new Centers(new double[0], new double[0]);
         double spread = restDistance * Math.sqrt(count);
         double[] x = random.doubles(count, 0, spread).toArray();
         double[] y = random.doubles(count, 0, spread).toArray();

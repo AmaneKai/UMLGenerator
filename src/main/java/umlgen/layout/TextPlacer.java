@@ -64,7 +64,7 @@ class TextPlacer {
             for (Candidate candidate : candidates(segments, i, size, middle - walked)) {
                 if (candidate.distance() >= best.distance())
                     continue;
-                if (isFree(candidate.text(), endText, laterParts(segments, i)))
+                if (isFree(candidate.text(), endText, otherParts(segments, i)))
                     best = candidate;
             }
 
@@ -101,22 +101,26 @@ class TextPlacer {
                 start.y() + (end.y() - start.y()) * position / length, size);
     }
 
-    private boolean isFree(Rect text, Rect endText, List<Segment> laterParts) {
+    private boolean isFree(Rect text, Rect endText, List<Segment> otherParts) {
         if (!grid.isClear(text))
             return false;
         if (endText != null && text.overlaps(endText))
             return false;
 
-        return !isTouchedBy(laterParts, text);
+        return !isTouchedBy(otherParts, text);
     }
 
     /**
-     * The parts of the line that could pass by a label on the given segment. Neighbouring ones are
-     * kept away by the space left at each corner.
+     * The non-adjacent parts of the line that could pass by a label on the given segment.
+     * Neighbouring ones are kept away by the space left at each corner.
      */
-    private static List<Segment> laterParts(List<Segment> segments, int index) {
-        int first = index + 2;
-        return first < segments.size() ? segments.subList(first, segments.size()) : List.of();
+    private static List<Segment> otherParts(List<Segment> segments, int index) {
+        List<Segment> others = new ArrayList<>();
+        for (int i = 0; i < segments.size(); i++) {
+            if (Math.abs(i - index) >= 2)
+                others.add(segments.get(i));
+        }
+        return others;
     }
 
     private static boolean isTouchedBy(List<Segment> segments, Rect text) {

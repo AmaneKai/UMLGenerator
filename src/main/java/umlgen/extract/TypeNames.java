@@ -32,6 +32,8 @@ public class TypeNames {
     private static String of(WildcardType wildcard) {
         if (wildcard.getLowerBounds().length > 0)
             return "? super " + of(wildcard.getLowerBounds()[0]);
+        if (wildcard.getUpperBounds().length == 0)
+            return "?";
 
         Type upper = wildcard.getUpperBounds()[0];
         return upper == Object.class ? "?" : "? extends " + of(upper);

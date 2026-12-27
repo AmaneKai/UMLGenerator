@@ -42,14 +42,18 @@ class LineRouter {
      */
     Route find(Rect from, Rect to, Line line, boolean mayCross) {
         Set<Port> unusable = new HashSet<>();
+        BitSet trunk = line.isLoop() || line.trunk() == null ? new BitSet() : trunk(line);
         for (int attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
             List<Point> points = line.isLoop() ? loop(from, unusable)
-                    : path(from, to, line, unusable, mayCross);
+                    : path(from, to, trunk, unusable, mayCross);
             if (points.isEmpty())
                 return null;
 
-            if (isOnTrunk(line, points))
-                return new Route(points, null, null, true);
+            if (!trunk.isEmpty() && isOnTrunk(trunk, points)) {
+                Rect label = line.label() == null ? null
+                        : texts.placeOnMiddle(points, line.label(), null);
+                return new Route(points, label, null, true);
+            }
 
             Port end = endPort(points);
             Rect endText = line.end() == null ? null : texts.placeAtEnd(points, end, line.end());
@@ -91,17 +95,17 @@ class LineRouter {
     private static List<Rect> spaces(Route route) {
         Port start = Port.of(route.points().get(0), route.points().get(1));
         if (route.joins())
-            return List.of(start.headSpace());
+            return Stream.concat(Stream.of(start.headSpace()), route.texts()).toList();
 
         return Stream.concat(Stream.of(start.headSpace(), endPort(route.points()).headSpace()),
                 route.texts()).toList();
     }
 
-    private List<Point> path(Rect from, Rect to, Line line, Set<Port> unusable,
+    private List<Point> path(Rect from, Rect to, BitSet trunk, Set<Port> unusable,
                              boolean mayCross) {
         List<Port> endPorts = new ArrayList<>(crossablePorts(to, mayCross));
         endPorts.removeAll(unusable);
-        return search.find(crossablePorts(from, mayCross), endPorts, trunk(line),
+        return search.find(crossablePorts(from, mayCross), endPorts, trunk,
                 from.gapTo(to), to, mayCross);
     }
 
@@ -124,9 +128,9 @@ class LineRouter {
         return cells;
     }
 
-    private boolean isOnTrunk(Line line, List<Point> points) {
+    private boolean isOnTrunk(BitSet trunk, List<Point> points) {
         Point end = points.get(points.size() - 1);
-        return trunk(line).get(grid.cell(RoutingGrid.toCell(end.x()),
+        return trunk.get(grid.cell(RoutingGrid.toCell(end.x()),
                 RoutingGrid.toCell(end.y())));
     }
 
@@ -173,6 +177,11 @@ class LineRouter {
      * once stays so until a line is released.
      */
     private List<Port> ports(Rect box) {
+        if (!grid.hasBox(box)) {
+            List<Port> ports = portsWithSpace(box);
+            ports.removeIf(port -> !isUsable(port));
+            return ports;
+        }
         List<Port> usable = usablePorts.computeIfAbsent(box, this::portsWithSpace);
         usable.removeIf(port -> !isUsable(port));
         return new ArrayList<>(usable);

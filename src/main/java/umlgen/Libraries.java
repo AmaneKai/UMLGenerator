@@ -3,6 +3,7 @@ package umlgen;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.*;
 import java.util.stream.*;
 
 import lombok.experimental.*;
@@ -19,14 +20,17 @@ class Libraries {
      * @throws IllegalArgumentException if a path does not exist
      */
     static List<Path> parse(String classpath) {
-        return Arrays.stream(classpath.split(File.pathSeparator))
+        return Arrays.stream(classpath.split(Pattern.quote(File.pathSeparator)))
                 .filter(path -> !path.isEmpty())
                 .flatMap(path -> expand(path).stream())
                 .toList();
     }
 
     private static List<Path> expand(String given) {
-        String path = given.endsWith(ALL_JARS)
+        boolean isWildcard = given.equals(ALL_JARS)
+                || given.endsWith("/" + ALL_JARS)
+                || given.endsWith(File.separator + ALL_JARS);
+        String path = isWildcard
                 ? given.substring(0, given.length() - ALL_JARS.length()) : given;
         Path library = Path.of(path);
         if (!Files.exists(library))
@@ -41,7 +45,10 @@ class Libraries {
 
     private static List<Path> jarsIn(Path folder) {
         try (Stream<Path> files = Files.list(folder)) {
-            return files.filter(file -> file.toString().endsWith(JAR)).sorted().toList();
+            return files.filter(Files::isRegularFile)
+                    .filter(file -> file.getFileName().toString()
+                            .toLowerCase(Locale.ROOT).endsWith(JAR))
+                    .sorted().toList();
         } catch (IOException e) {
             throw new IllegalArgumentException("cannot read the libraries in " + folder, e);
         }

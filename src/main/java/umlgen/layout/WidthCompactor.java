@@ -34,13 +34,19 @@ class WidthCompactor {
     WidthCompactor(LayoutParts parts) {
         this.parts = parts;
         Collection<Limit> limits = limits();
-        limitsBefore = limits.stream().collect(Collectors.groupingBy(Limit::after));
-        limitsAfter = limits.stream().collect(Collectors.groupingBy(Limit::before));
+        limitsBefore = limits.stream().collect(
+                Collectors.groupingBy(Limit::after, LinkedHashMap::new, Collectors.toList()));
+        limitsAfter = limits.stream().collect(
+                Collectors.groupingBy(Limit::before, LinkedHashMap::new, Collectors.toList()));
         least = new double[parts.numberCount()];
         Arrays.fill(least, Double.NEGATIVE_INFINITY);
         for (Item item : parts.items())
             least[item.part()] = Math.max(least[item.part()], Layout.PAGE_MARGIN - item.rect().x());
         moves = least.clone();
+        for (int part = 0; part < moves.length; part++) {
+            if (Double.isInfinite(moves[part]))
+                moves[part] = 0;
+        }
     }
 
     Layout compact() {
@@ -120,6 +126,8 @@ class WidthCompactor {
 
         Map<Integer, List<Pull>> pulls = new TreeMap<>();
         for (Link link : parts.links()) {
+            if (Double.isInfinite(least[link.left()]) || Double.isInfinite(least[link.right()]))
+                continue;
             pulls.computeIfAbsent(link.left(), part -> new ArrayList<>())
                     .add(new Pull(link.right(), link.length()));
             pulls.computeIfAbsent(link.right(), part -> new ArrayList<>())

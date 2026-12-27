@@ -18,6 +18,7 @@ class ConnectedDrawing {
     private static final int MOST_ATTEMPTS = 6;
 
     private final Map<ClassId, ClassModel> classes = new LinkedHashMap<>();
+    private final Map<ClassId, Box> baseBoxes;
     /** By identity, since two relations can have lines with the same ends and texts. */
     private final Map<Line, RelationLine> lines = new IdentityHashMap<>();
     private final List<Line> needed = new ArrayList<>();
@@ -27,28 +28,31 @@ class ConnectedDrawing {
     private final LineDrawing drawing;
 
     static Drawing of(ClassDiagram diagram) {
+        Map<ClassId, Box> baseBoxes = new LinkedHashMap<>();
+        diagram.classes().forEach(model -> baseBoxes.put(model.id(), new ClassBlock(model).box()));
         for (int extraRoom = 0; extraRoom < MOST_ATTEMPTS; extraRoom++) {
-            ConnectedDrawing attempt = new ConnectedDrawing(diagram, extraRoom);
+            ConnectedDrawing attempt = new ConnectedDrawing(diagram, baseBoxes, extraRoom);
             if (attempt.addCopies())
                 return attempt.finished();
         }
         throw new IllegalStateException("no room for all relations, please report this");
     }
 
-    private ConnectedDrawing(ClassDiagram diagram, int extraRoom) {
+    private ConnectedDrawing(ClassDiagram diagram, Map<ClassId, Box> baseBoxes, int extraRoom) {
+        this.baseBoxes = baseBoxes;
         diagram.classes().forEach(model -> classes.put(model.id(), model));
         sort(diagram.relations());
         List<Box> boxes = diagram.classes().stream()
-                .map(model -> roomyBox(model, diagram.relations(), extraRoom)).toList();
+                .map(model -> roomyBox(baseBoxes.get(model.id()), model.id(),
+                        diagram.relations(), extraRoom)).toList();
         drawing = FewestCrossings.draw(new LayoutInput(boxes, needed), optional,
                 GAP * (1 + extraRoom));
     }
 
     /** Height that no line needs in the end is taken away again. */
-    private static Box roomyBox(ClassModel model, List<Relation> relations, int extraRoom) {
+    private static Box roomyBox(Box box, ClassId id, List<Relation> relations, int extraRoom) {
         long ends = relations.stream().flatMap(relation ->
-                Stream.of(relation.from(), relation.to())).filter(model.id()::equals).count();
-        Box box = new ClassBlock(model).box();
+                Stream.of(relation.from(), relation.to())).filter(id::equals).count();
         double height = box.size().height() + ends * LINE_ROOM * extraRoom;
         return new Box(box.id(), new Size(box.size().width(), height));
     }
@@ -87,22 +91,41 @@ class ConnectedDrawing {
     }
 
     private boolean addCopy(Relation relation, BoxAdder adder) {
-        boolean isShared = copies.values().stream()
-                .filter(copy -> copy.model().id().equals(relation.to()))
-                .anyMatch(copy -> adder.addIfNear(
-                        register(RelationLine.toCopy(relation, copy.boxId()))));
-        if (isShared)
-            return true;
+        for (ClassCopy copy : copies.values()) {
+            if (!copy.model().id().equals(relation.to()))
+                continue;
+            RelationLine relationLine = RelationLine.toCopy(relation, copy.boxId());
+            Line line = relationLine.line();
+            if (adder.addIfNear(line)) {
+                lines.put(line, relationLine);
+                return true;
+            }
+        }
 
-        ClassCopy copy = new ClassCopy(relation.to() + " copy " + copies.size(),
-                classes.get(relation.to()));
+        ClassCopy copy = new ClassCopy(nextCopyId(relation.to()), classes.get(relation.to()));
+        RelationLine relationLine = RelationLine.toCopy(relation, copy.boxId());
+        Line line = relationLine.line();
+        if (!adder.add(line, copy.box()))
+            return false;
         copies.put(copy.boxId(), copy);
-        return adder.add(register(RelationLine.toCopy(relation, copy.boxId())), copy.box());
+        lines.put(line, relationLine);
+        return true;
+    }
+
+    private String nextCopyId(ClassId target) {
+        int index = copies.size();
+        while (true) {
+            String candidate = target + " copy " + index++;
+            boolean taken = copies.containsKey(candidate)
+                    || classes.keySet().stream().anyMatch(existing -> existing.value().equals(candidate));
+            if (!taken)
+                return candidate;
+        }
     }
 
     private Drawing finished() {
         List<Box> boxes = Stream.concat(
-                classes.values().stream().map(model -> new ClassBlock(model).box()),
+                baseBoxes.values().stream(),
                 copies.values().stream().map(ClassCopy::box)).toList();
         Layout trimmed = BoxTrimmer.trim(drawing.layout(), boxes);
         Layout compact = LayoutCompactor.compact(trimmed,

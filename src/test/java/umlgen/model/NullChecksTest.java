@@ -13,6 +13,15 @@ class NullChecksTest {
         assertThrows(NullPointerException.class,
                 () -> new ClassModel(null, "A", null, false, List.of(), List.of()));
         assertThrows(NullPointerException.class,
+                () -> new ClassModel(new ClassId("A"), "A", null, false, null, List.of()));
+        assertThrows(NullPointerException.class,
+                () -> new ClassModel(new ClassId("A"), "A", null, false, List.of(), null));
+        assertThrows(NullPointerException.class,
+                () -> new ClassModel.Member(null, false, false, false, "x: int"));
+        assertThrows(NullPointerException.class,
+                () -> new ClassModel.Member(Visibility.PUBLIC, false, false, false, null));
+        assertThrows(NullPointerException.class,
                 () -> new Relation(Relation.Kind.DEPENDENCY, new ClassId("A"), null, null));
+        assertThrows(NullPointerException.class, () -> Dependencies.KEY.filter(null));
     }
 }

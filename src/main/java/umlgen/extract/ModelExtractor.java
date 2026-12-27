@@ -12,8 +12,6 @@ import umlgen.model.ClassModel.Member;
 /** Turns reflected classes into {@link ClassModel}s. */
 @UtilityClass
 public class ModelExtractor {
-    private static final Set<String> RECORD_METHODS = Set.of("equals", "hashCode", "toString");
-
     /**
      * Relations are only reported between classes in the given list.
      *
@@ -21,6 +19,7 @@ public class ModelExtractor {
      */
     public static ClassDiagram extract(List<Class<?>> classes, SkippedClasses skipped) {
         Set<Class<?>> known = Set.copyOf(classes);
+        Set<ClassId> knownIds = known.stream().map(ClassId::of).collect(Collectors.toSet());
         KeptObjects kept = new KeptObjects(known);
         Map<ClassId, ClassModel> models = new LinkedHashMap<>();
         List<Relation> relations = new ArrayList<>();
@@ -30,10 +29,14 @@ public class ModelExtractor {
                 continue;
 
             try {
-                ClassModel model = model(source);
-                relations.addAll(RelationFinder.find(source, known, kept));
+                BytecodeReferences.References references =
+                        BytecodeReferences.of(source, kept.codeOf(source));
+                ClassModel model = model(source, references.methods());
+                relations.addAll(RelationFinder.find(source, known, knownIds, kept, references));
                 models.put(model.id(), model);
-            } catch (LinkageError | TypeNotPresentException e) {
+            } catch (LinkageError | TypeNotPresentException
+                    | MalformedParameterizedTypeException | MalformedParametersException
+                    | InternalError e) {
                 skipped.add(source.getName(), e);
             }
         }
@@ -43,32 +46,37 @@ public class ModelExtractor {
     }
 
     public static ClassModel model(Class<?> source) {
+        return model(source, BytecodeReferences.of(source).methods());
+    }
+
+    private static ClassModel model(Class<?> source, List<String> order) {
         List<Member> fields = Arrays.stream(source.getDeclaredFields())
                 .filter(field -> !field.isSynthetic())
                 .map(ModelExtractor::field)
                 .toList();
-        List<Member> operations = Stream.concat(constructors(source), methods(source)).toList();
+        List<Member> operations = Stream.concat(constructors(source, order),
+                methods(source, order)).toList();
         boolean isAbstract = !source.isInterface() && !source.isEnum()
                 && Modifier.isAbstract(source.getModifiers());
         return new ClassModel(ClassId.of(source), displayName(source), stereotype(source),
                 isAbstract, fields, operations);
     }
 
-    private static Stream<Member> constructors(Class<?> source) {
+    private static Stream<Member> constructors(Class<?> source, List<String> order) {
         if (source.isInterface() || source.isEnum())
             return Stream.empty();
 
-        List<String> order = BytecodeReferences.of(source).methods();
         return Arrays.stream(source.getDeclaredConstructors())
                 .filter(constructor -> !constructor.isSynthetic())
-                .sorted(Comparator.comparingInt(found -> order.indexOf(nameInFile(found))))
+                .sorted(Comparator
+                        .comparingInt((Constructor<?> found) -> order.indexOf(nameInFile(found)))
+                        .thenComparing(Constructor::toString))
                 .map(constructor -> operation(constructor,
                         source.getSimpleName() + parameters(constructor)));
     }
 
-    private static Stream<Member> methods(Class<?> source) {
+    private static Stream<Member> methods(Class<?> source, List<String> order) {
         // Reflection returns methods in no particular order, so take it from the class file.
-        List<String> order = BytecodeReferences.of(source).methods();
         return Arrays.stream(source.getDeclaredMethods())
                 .filter(method -> !method.isSynthetic() && !isGenerated(method))
                 .sorted(Comparator
@@ -175,10 +183,19 @@ public class ModelExtractor {
         if (!owner.isRecord())
             return false;
 
-        return RECORD_METHODS.contains(method.getName())
+        return isGeneratedForRecord(method)
                 || Arrays.stream(owner.getRecordComponents())
                         .map(RecordComponent::getAccessor)
                         .anyMatch(method::equals);
+    }
+
+    private static boolean isGeneratedForRecord(Method method) {
+        List<Class<?>> parameters = List.of(method.getParameterTypes());
+        return switch (method.getName()) {
+            case "equals" -> parameters.equals(List.of(Object.class));
+            case "hashCode", "toString" -> parameters.isEmpty();
+            default -> false;
+        };
     }
 
     private static boolean isGeneratedForEnum(Method method) {

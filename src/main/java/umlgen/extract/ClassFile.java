@@ -22,18 +22,25 @@ class ClassFile {
      */
     static List<ClassNode> readWithLocal(Class<?> source) {
         List<ClassNode> found = new ArrayList<>();
-        read(source, source.getName().replace('.', '/')).ifPresent(found::add);
+        Set<String> seen = new HashSet<>();
+        read(source, source.getName().replace('.', '/')).ifPresent(root -> {
+            seen.add(root.name);
+            found.add(root);
+        });
         // Grows while it is read, since local classes can have local classes too.
         for (int i = 0; i < found.size(); i++) {
             ClassNode around = found.get(i);
             around.innerClasses.stream()
-                    .filter(inner -> inner.outerName == null)
+                    .filter(inner -> inner.outerName == null && !seen.contains(inner.name))
                     .flatMap(inner -> read(source, inner.name).stream())
                     // Also lists those further in or out, but each is directly in only one.
                     .filter(inner -> around.name.equals(inner.outerClass))
                     // The compiler puts the enums of every switch in one class.
                     .filter(inner -> (inner.access & Opcodes.ACC_SYNTHETIC) == 0)
-                    .toList().forEach(found::add);
+                    .toList().forEach(inner -> {
+                        if (seen.add(inner.name))
+                            found.add(inner);
+                    });
         }
 
         return found;
@@ -44,8 +51,11 @@ class ClassFile {
      * into the class that uses them, and then this list is all that is left of Config.
      */
     static Set<String> listed(Class<?> source) {
+        return listed(source, source.getName().replace('.', '/'));
+    }
+
+    static Set<String> listed(Class<?> source, String name) {
         Set<String> found = new HashSet<>();
-        String name = source.getName().replace('.', '/');
         try (InputStream in = source.getResourceAsStream("/" + name + ".class")) {
             if (in == null)
                 return found;
@@ -58,7 +68,8 @@ class ClassFile {
                 if (item > 0 && reader.readByte(item - 1) == CLASS_ITEM)
                     found.add(reader.readUTF8(item, buffer));
             }
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException | IndexOutOfBoundsException
+                | NegativeArraySizeException e) {
             return found; // Reading the code already gives a warning.
         }
         return found;
@@ -77,7 +88,8 @@ class ClassFile {
             // The debug information has the full types of local variables, such as List<Order>.
             new ClassReader(in).accept(found, ClassReader.SKIP_FRAMES);
             return Optional.of(found);
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException | IndexOutOfBoundsException
+                | NegativeArraySizeException e) {
             System.err.println("warning: could not read " + name + " (" + e + ")");
             return Optional.empty();
         }

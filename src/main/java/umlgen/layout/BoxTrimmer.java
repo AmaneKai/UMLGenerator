@@ -10,6 +10,7 @@ import lombok.experimental.*;
 public class BoxTrimmer {
     /** Space between the lowest line on the side of a box and its corner. */
     private static final double BELOW_LINES = RoutingGrid.SPACING;
+    private static final double TOLERANCE = 0.001;
 
     /** @param needed the same boxes with the sizes they need, in the same order */
     public static Layout trim(Layout layout, List<Box> needed) {
@@ -25,17 +26,19 @@ public class BoxTrimmer {
     }
 
     private static Rect trim(Rect box, Size needed, List<Point> lineEnds) {
-        double lowestLine = lineEnds.stream().filter(end -> isOnEdge(end, box))
-                .mapToDouble(Point::y).max().orElse(box.y());
-        double height = Math.max(RoutingGrid.roundUp(needed.height()),
-                lowestLine + BELOW_LINES - box.y());
+        double neededHeight = RoutingGrid.roundUp(needed.height());
+        OptionalDouble lowestLine = lineEnds.stream().filter(end -> isOnEdge(end, box))
+                .mapToDouble(Point::y).max();
+        double height = lowestLine.isPresent()
+                ? Math.max(neededHeight, lowestLine.getAsDouble() + BELOW_LINES - box.y())
+                : neededHeight;
         // A line at the bottom would no longer reach the box.
         return height >= box.height() ? box
                 : new Rect(box.x(), box.y(), box.width(), height);
     }
 
     private static boolean isOnEdge(Point point, Rect box) {
-        return point.x() >= box.x() && point.x() <= box.right()
-                && point.y() >= box.y() && point.y() <= box.bottom();
+        return point.x() >= box.x() - TOLERANCE && point.x() <= box.right() + TOLERANCE
+                && point.y() >= box.y() - TOLERANCE && point.y() <= box.bottom() + TOLERANCE;
     }
 }

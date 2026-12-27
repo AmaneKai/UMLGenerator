@@ -59,7 +59,15 @@ public class SkippedClasses {
         String message = reason.getMessage();
         // With more than a name, the class was found but is broken or in the wrong folder.
         boolean isMissing = reason instanceof NoClassDefFoundError && message != null
-                && !message.contains(" ");
-        return isMissing ? Optional.of(message.replace('/', '.')) : Optional.empty();
+                && !message.isBlank() && !message.contains(" ");
+        if (!isMissing)
+            return Optional.empty();
+
+        String cleaned = message;
+        while (cleaned.startsWith("["))
+            cleaned = cleaned.substring(1);
+        if (cleaned.startsWith("L") && cleaned.endsWith(";") && cleaned.length() > 2)
+            cleaned = cleaned.substring(1, cleaned.length() - 1);
+        return Optional.of(cleaned.replace('/', '.'));
     }
 }

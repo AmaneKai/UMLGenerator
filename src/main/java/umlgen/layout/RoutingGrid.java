@@ -44,6 +44,8 @@ class RoutingGrid {
         int lastRow = Math.min(rows - 1, toCell(box.bottom()) + CLEARANCE);
         int firstColumn = Math.max(0, toCell(box.x()) - CLEARANCE);
         int lastColumn = Math.min(columns - 1, toCell(box.right()) + CLEARANCE);
+        if (firstColumn > lastColumn || firstRow > lastRow)
+            return;
 
         for (int row = firstRow; row <= lastRow; row++) {
             Arrays.fill(nearBox, cell(firstColumn, row), cell(lastColumn, row) + 1, true);
@@ -54,6 +56,10 @@ class RoutingGrid {
     void addBox(Rect box) {
         boxes.add(box);
         markNear(box);
+    }
+
+    boolean hasBox(Rect box) {
+        return boxes.contains(box);
     }
 
     static double roundUp(double length) {

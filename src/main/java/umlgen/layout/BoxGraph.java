@@ -26,11 +26,22 @@ class BoxGraph {
         to = lines.stream().mapToInt(line -> numbers.get(line.to())).toArray();
 
         int[] lineEnds = countLineEnds(boxCount);
-        for (Line line : later) lineEnds[numbers.get(line.from())]++;
+        for (Line line : later) {
+            Integer box = numbers.get(line.from());
+            if (box == null)
+                throw new IllegalArgumentException("no box named " + line.from());
+            lineEnds[box]++;
+        }
+        double minWithLines = 2 * RoutingGrid.SPACING;
         for (int box = 0; box < boxCount; box++) {
             Size size = input.boxes().get(box).size();
-            widths[box] = RoutingGrid.roundUp(size.width());
+            double width = RoutingGrid.roundUp(size.width());
             double height = RoutingGrid.roundUp(size.height());
+            if (lineEnds[box] > 0) {
+                width = Math.max(width, minWithLines);
+                height = Math.max(height, minWithLines);
+            }
+            widths[box] = width;
             double needed = (double) lineEnds[box] * EDGE_SPACE * RoutingGrid.SPACING;
             double missing = needed - 2 * (widths[box] + height);
             heights[box] = missing > 0 ? RoutingGrid.roundUp(height + missing / 2) : height;
@@ -64,10 +75,6 @@ class BoxGraph {
 
     double height(int box) {
         return heights[box];
-    }
-
-    Line line(int line) {
-        return lines.get(line);
     }
 
     int from(int line) {

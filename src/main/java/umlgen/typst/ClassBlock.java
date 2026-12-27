@@ -44,7 +44,8 @@ class ClassBlock {
             String body = TypstCode.string(text);
             if (member.isAbstract()) body = "text(style: \"italic\", " + body + ")";
             if (member.isStatic()) body = "underline(" + body + ")";
-            return "row(" + (isContinued ? "h(10pt) + " : "") + body + ")";
+            return "row(" + (isContinued ? "h(" + TypstCode.length(INDENT) + ") + " : "")
+                    + body + ")";
         }
     }
 
@@ -118,11 +119,11 @@ class ClassBlock {
     private static List<Row> wrap(Member member) {
         List<Row> rows = new ArrayList<>();
         String current = "";
-        for (String word : (member.visibility() + " " + member.text()).split(" ")) {
+        for (String word : (member.visibility() + " " + member.text().strip()).split("\\s+")) {
             String longer = current.isEmpty() ? word : current + " " + word;
             double limit = rows.isEmpty() ? LONGEST_TEXT : LONGEST_TEXT - INDENT;
-            // The visibility symbol stays with the name.
-            boolean isBreakable = current.length() > 1;
+            // The visibility symbol stays with the name on the first line.
+            boolean isBreakable = rows.isEmpty() ? current.length() > 1 : !current.isEmpty();
             if (isBreakable && font(member).width(longer, FONT_SIZE) > limit) {
                 rows.add(new Row(member, current, !rows.isEmpty()));
                 current = word;

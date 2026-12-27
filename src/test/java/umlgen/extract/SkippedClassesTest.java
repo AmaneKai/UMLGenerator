@@ -31,4 +31,16 @@ class SkippedClassesTest {
         skipped.add("Broken", new ClassFormatError("Truncated class file"));
         assertFalse(skipped.warnings().get(0).contains("--classpath"));
     }
+
+    @Test
+    void cleansJvmDescriptorsAndBlankMessages() {
+        skipped.add("A", new NoClassDefFoundError("Lcom/example/Missing;"));
+        skipped.add("B", new NoClassDefFoundError("[Lcom/example/Other;"));
+        skipped.add("C", new NoClassDefFoundError(""));
+        List<String> warnings = skipped.warnings();
+        assertTrue(warnings.get(0).contains("com.example"));
+        assertFalse(warnings.get(0).contains("["));
+        assertFalse(warnings.get(0).contains(";"));
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("skipped C")));
+    }
 }

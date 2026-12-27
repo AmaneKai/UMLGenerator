@@ -109,6 +109,47 @@ class LineDrawingTest {
         assertEquals(trimmed.boxes().get(2).bottom(), start.y(), "a line starts at its bottom");
     }
 
+    @Test
+    void textPlacerAvoidsEarlierSegmentsOfSameRoute() {
+        RoutingGrid grid = new RoutingGrid(300, 300, List.of());
+        TextPlacer placer = new TextPlacer(grid);
+        // U-turn route where segment 0 (x=100) runs 10px beside segment 2 (x=110).
+        List<Point> points = List.of(
+                new Point(100, 40), new Point(100, 200),
+                new Point(110, 200), new Point(110, 40));
+        Rect label = placer.placeOnMiddle(points, new Size(40, 14), null);
+        if (label != null) {
+            long touched = Route.segments(points).stream()
+                    .filter(s -> s.surroundings(0).overlaps(label)).count();
+            assertTrue(touched <= 1, "label overlapped earlier segment: " + label);
+        }
+    }
+
+    @Test
+    void pathSearchBendsAtDestinationStubEnd() {
+        Rect from = new Rect(20, 100, 60, 60);
+        Rect to = new Rect(160, 100, 60, 60);
+        // Blocker right=120 marks x=130 (3 steps left of `to`) as nearBox while leaving x=140
+        // (2 steps left = stubEnd of Port(16, 13, LEFT)) reachable vertically.
+        Rect blocker = new Rect(100, 120, 20, 20);
+        RoutingGrid grid = new RoutingGrid(300, 300, List.of(from, to, blocker));
+        PathSearch search = new PathSearch(grid);
+        List<Point> path = search.find(
+                List.of(new Port(5, 10, Heading.UP)),
+                List.of(new Port(16, 13, Heading.LEFT)),
+                new BitSet(), from.gapTo(to), to, false);
+        assertFalse(path.isEmpty(), "should reach destination port by bending at stubEnd");
+        assertEquals(new Point(160, 130), path.get(path.size() - 1));
+    }
+
+    @Test
+    void guardsSizeAndShortSegmentSurroundings() {
+        assertThrows(IllegalArgumentException.class, () -> new Size(Double.POSITIVE_INFINITY, 10));
+        assertThrows(IllegalArgumentException.class, () -> new Size(Double.NaN, 10));
+        Rect surroundings = new Segment(new Point(10, 10), new Point(12, 10)).surroundings(5);
+        assertTrue(surroundings.width() >= 0 && surroundings.height() >= 0);
+    }
+
     private static Line line(String from, String to) {
         return new Line(from, to, null, null);
     }

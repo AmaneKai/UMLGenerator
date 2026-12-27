@@ -72,8 +72,13 @@ class DrawingRules {
     private static void checkRunsFree(List<Rect> parts, Route route, List<Rect> solid,
                                       String context) {
         for (Rect rect : solid) {
-            // A label sits on its own line.
-            if (rect == route.label()) continue;
+            if (rect == route.label()) {
+                // A label sits on one straight segment of its own line, not on other segments.
+                long touched = parts.stream().filter(part -> overlap(part, rect)).count();
+                assertTrue(touched <= 1,
+                        context + ": label overlaps multiple segments of its own line");
+                continue;
+            }
             for (Rect part : parts) {
                 assertFalse(overlap(part, rect), context + ": line runs through a box or label");
             }
@@ -101,7 +106,7 @@ class DrawingRules {
             if (i == last && route.joins() && mayJoin) continue;
             Point point = route.points().get(i);
             boolean isOnOther = other.stream().anyMatch(part -> contains(part, point));
-            assertFalse(isOnOther && !mayJoin, context + ": line touches another at " + point);
+            assertFalse(isOnOther, context + ": line touches another at " + point);
         }
     }
 

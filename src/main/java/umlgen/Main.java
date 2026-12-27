@@ -15,16 +15,26 @@ public class Main {
     private static final int EXIT_FAILED = 1;
     private static final int EXIT_WRONG_USAGE = 2;
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        Options options;
         try {
-            run(Options.parse(args));
+            options = Options.parse(args);
         } catch (IllegalArgumentException e) {
             System.err.println("error: " + e.getMessage() + "\n\n" + Options.USAGE);
             System.exit(EXIT_WRONG_USAGE);
+            return;
+        }
+
+        try {
+            run(options);
         } catch (IOException e) {
             fail(e);
         } catch (UncheckedIOException e) {
             fail(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.err.println("error: interrupted");
+            System.exit(EXIT_FAILED);
         }
     }
 
@@ -34,16 +44,18 @@ public class Main {
     }
 
     /** Some problems with files only have the path as their message. */
-    private static String explain(IOException problem) {
+    static String explain(IOException problem) {
         if (problem instanceof AccessDeniedException)
             return "no permission to use " + problem.getMessage();
         if (problem instanceof FileAlreadyExistsException)
             return problem.getMessage() + " is a file, not a folder";
+        if (problem instanceof NoSuchFileException)
+            return "not found: " + problem.getMessage();
 
         return problem.getMessage();
     }
 
-    private static void run(Options options) throws IOException, InterruptedException {
+    static void run(Options options) throws IOException, InterruptedException {
         if (options.isShowHelp()) {
             System.out.print(Options.USAGE);
             return;
@@ -54,9 +66,11 @@ public class Main {
             roots.addAll(CompiledClasses.locate(given));
 
         SkippedClasses skipped = new SkippedClasses();
-        List<Class<?>> found = ClassResolver.resolve(roots, options.getLibraries(),
-                options::includes, skipped);
-        ClassDiagram diagram = ModelExtractor.extract(found, skipped);
+        ClassDiagram diagram;
+        try (ClassResolver.Resolved found = ClassResolver.open(roots, options.getLibraries(),
+                options::includes, skipped)) {
+            diagram = ModelExtractor.extract(found.classes(), skipped);
+        }
         skipped.warnings().forEach(warning -> System.err.println("warning: " + warning));
         if (diagram.classes().isEmpty())
             throw new IOException(nothingFound(options));

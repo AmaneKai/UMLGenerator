@@ -45,7 +45,7 @@ record Segment(Point start, Point end) {
     /** The space this far to both sides of the segment. */
     Rect surroundings(double margin) {
         double inset = margin + END_INSET;
-        double innerLength = length() - 2 * inset;
+        double innerLength = Math.max(0, length() - 2 * inset);
         return isHorizontal()
                 ? new Rect(left() + inset, top() - margin, innerLength, 2 * margin)
                 : new Rect(left() - margin, top() + inset, 2 * margin, innerLength);

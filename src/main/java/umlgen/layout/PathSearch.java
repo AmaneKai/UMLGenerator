@@ -45,7 +45,7 @@ class PathSearch {
         if (from.isEmpty() || to.isEmpty() && trunk.isEmpty())
             return List.of();
 
-        if (!mayCross && !reachability.areConnected(from, to, trunk))
+        if (!reachability.areConnected(from, to, trunk, mayCross))
             return List.of();
 
         double highestCost = highestCost(gap) + (mayCross ? MOST_CROSSINGS * CROSSING_COST : 0);
@@ -60,6 +60,8 @@ class PathSearch {
     private class Search {
         private final Map<Integer, Port> starts = new HashMap<>();
         private final Map<Integer, Port> goals = new HashMap<>();
+        /** Destination port at each goal stub cell, so perpendicular arrivals can turn into it. */
+        private final Map<Integer, Port> goalPorts = new HashMap<>();
         /** A quick check that spares most cells the slower lookup in the goals. */
         private final BitSet goalCells = new BitSet();
         private final BitSet trunk;
@@ -83,8 +85,10 @@ class PathSearch {
             this.mayCross = mayCross;
             startRound();
             for (Port port : to) {
-                goalCells.set(stubEnd(port));
-                goals.put(state(stubEnd(port), port.out().opposite()), port);
+                int cell = stubEnd(port);
+                goalCells.set(cell);
+                goalPorts.put(cell, port);
+                goals.put(state(cell, port.out().opposite()), port);
             }
 
             for (Port port : from) {
@@ -113,11 +117,32 @@ class PathSearch {
                 if (trunk.get(cell(state)) || isGoal(state))
                     return pathTo(state);
 
+                turnIntoGoal(state);
                 for (Heading heading : HEADINGS)
                     continueFrom(state, heading);
             }
 
             return List.of();
+        }
+
+        /** Allows bending 90° at a destination port's stub end, symmetric with start ports. */
+        private void turnIntoGoal(int state) {
+            int cell = cell(state);
+            if (!goalCells.get(cell) || grid.hasLine(cell))
+                return;
+            Port port = goalPorts.get(cell);
+            Heading current = heading(state);
+            Heading into = port.out().opposite();
+            if (current == into || current == port.out())
+                return;
+
+            int cost = costs[state] + BEND_COST;
+            if (cost > highestCost)
+                return;
+
+            int goalState = state(cell, into);
+            if (cost < costOf(goalState))
+                reach(goalState, state, cost);
         }
 
         private boolean isGoal(int state) {

@@ -58,6 +58,25 @@ class FewestCrossingsTest {
         assertThrows(IllegalArgumentException.class, () -> new LayoutInput(boxes, lines));
     }
 
+    @Test
+    void handlesEmptySingleZeroSizeAndExtras() {
+        Layout empty = FewestCrossings.draw(new LayoutInput(List.of(), List.of()),
+                List.of(), GAP).layout();
+        assertEquals(List.of(), empty.boxes());
+        assertEquals(List.of(), empty.routes());
+
+        LayoutInput tiny = new LayoutInput(
+                List.of(new Box("a", new Size(0, 0)), new Box("b", new Size(10, 10))),
+                List.of(new Line("a", "b", null, null)));
+        LineDrawing drawn = FewestCrossings.draw(tiny,
+                List.of(new Line("b", "a", null, null)), GAP);
+        assertFalse(drawn.lines().isEmpty());
+        DrawingRules.check(drawn.layout(), drawn.lines(), "tiny boxes");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> FewestCrossings.draw(tiny, List.of(), -1));
+    }
+
     /** Also takes out the empty space, which must not break any rule or add a crossing. */
     private static void check(LayoutInput input, String context) {
         LineDrawing drawing = FewestCrossings.draw(input, List.of(), GAP);

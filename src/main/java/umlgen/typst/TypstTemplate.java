@@ -55,8 +55,10 @@ class TypstTemplate {
             """;
 
     static String of(Theme theme, Layout layout) {
+        double width = layout.width() > 0 ? layout.width() : 1;
+        double height = layout.height() > 0 ? layout.height() : 1;
         return TEMPLATE.formatted(
                 theme.getPage(), theme.getBox(), theme.getInk(), theme.getDivider(),
-                TypstCode.number(layout.width()), TypstCode.number(layout.height()));
+                TypstCode.number(width), TypstCode.number(height));
     }
 }

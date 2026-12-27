@@ -54,7 +54,9 @@ class ModelExtractorTest {
 
     @Test
     void scanningDoesNotRunStaticInitializers() throws Exception {
-        ModelExtractor.extract(samples(), new SkippedClasses());
+        ClassDiagram diagram = ModelExtractor.extract(samples(), new SkippedClasses());
+        assertTrue(diagram.classes().stream()
+                .anyMatch(model -> model.id().equals(ClassId.of(Account.class))));
         assertNull(System.getProperty("umlgen.sample.initialized"));
     }
 
@@ -73,6 +75,12 @@ class ModelExtractorTest {
                 + pay(amount: Money): void
                 + {static} getCount(): int
                 """, UMLFormatter.format(Account.class));
+        assertTrue(UMLFormatter.format(Payable.class).startsWith("<<interface>> Payable\n"));
+        assertTrue(UMLFormatter.format(TransactionType.class)
+                .startsWith("<<enum>> TransactionType\n"));
+        assertTrue(UMLFormatter.format(Money.class).startsWith("<<record>> Money\n"));
+        assertTrue(UMLFormatter.format(SavingsAccount.class)
+                .startsWith("SavingsAccount extends Account<Integer>\n"));
     }
 
     @Test

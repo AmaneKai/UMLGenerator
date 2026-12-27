@@ -66,15 +66,25 @@ class BoxShuffler {
     }
 
     private void tryToMove(int box, double progress) {
-        double heat = FIRST_HEAT * Math.pow(LAST_HEAT / FIRST_HEAT, progress);
         double oldX = centers.x()[box];
         double oldY = centers.y()[box];
-        double oldCost = cost(box);
         move(box, SHORTEST_REACH + ADDED_REACH * (1 - progress));
-
-        if (isTooClose(box) || cost(box) - oldCost > acceptableRise(heat)) {
+        if (isTooClose(box)) {
             centers.x()[box] = oldX;
             centers.y()[box] = oldY;
+            return;
+        }
+
+        double newX = centers.x()[box];
+        double newY = centers.y()[box];
+        double newCost = cost(box);
+        centers.x()[box] = oldX;
+        centers.y()[box] = oldY;
+        double oldCost = cost(box);
+        double heat = FIRST_HEAT * Math.pow(LAST_HEAT / FIRST_HEAT, progress);
+        if (newCost - oldCost <= acceptableRise(heat)) {
+            centers.x()[box] = newX;
+            centers.y()[box] = newY;
         }
     }
 

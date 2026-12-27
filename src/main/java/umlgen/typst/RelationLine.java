@@ -23,6 +23,7 @@ class RelationLine {
     private static final double ARROW_HALF = 4.5;
     private static final double DIAMOND_LENGTH = 16;
     private static final double DIAMOND_HALF = 4.5;
+    private static final double TOLERANCE = 0.01;
 
     @Getter
     private final Relation relation;
@@ -126,9 +127,10 @@ class RelationLine {
 
     /** The point some distance along a horizontal or vertical line, moved sideways. */
     private static Point offset(Point start, Point towards, double along, double sideways) {
-        // Rounded first, so that tiny differences do not count as a direction.
-        double dx = Math.signum(Math.rint(towards.x() - start.x()));
-        double dy = Math.signum(Math.rint(towards.y() - start.y()));
+        double rawX = towards.x() - start.x();
+        double rawY = towards.y() - start.y();
+        double dx = Math.abs(rawX) < TOLERANCE ? 0 : Math.signum(rawX);
+        double dy = Math.abs(rawY) < TOLERANCE ? 0 : Math.signum(rawY);
         return new Point(start.x() + dx * along - dy * sideways,
                 start.y() + dy * along + dx * sideways);
     }

@@ -15,6 +15,26 @@ import lombok.experimental.*;
 public class ClassResolver {
     private static final String CLASS_FILE = ".class";
 
+    /** Holds resolved classes together with the loader so callers can close open JAR handles. */
+    public static final class Resolved implements AutoCloseable {
+        private final List<Class<?>> classes;
+        private final URLClassLoader loader;
+
+        private Resolved(List<Class<?>> classes, URLClassLoader loader) {
+            this.classes = List.copyOf(classes);
+            this.loader = loader;
+        }
+
+        public List<Class<?>> classes() {
+            return classes;
+        }
+
+        @Override
+        public void close() throws IOException {
+            loader.close();
+        }
+    }
+
     /**
      * @param roots     class directories or JARs to scan
      * @param libraries extra class directories or JARs the scanned classes depend on
@@ -25,24 +45,44 @@ public class ClassResolver {
                                          Predicate<String> isWanted, SkippedClasses skipped)
             throws IOException {
         // Left open on purpose: reflection loads referenced classes lazily.
-        ClassLoader loader = new URLClassLoader(urls(roots, libraries),
+        return open(roots, libraries, isWanted, skipped).classes();
+    }
+
+    /** Like {@link #resolve}, returning a handle that closes the underlying class loader. */
+    public static Resolved open(List<Path> roots, List<Path> libraries,
+                                Predicate<String> isWanted, SkippedClasses skipped)
+            throws IOException {
+        URLClassLoader loader = new URLClassLoader(urls(roots, libraries),
                 ClassLoader.getPlatformClassLoader());
+        try {
+            List<Class<?>> classes = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            Set<String> loaded = new HashSet<>();
+            for (Path root : roots) {
+                for (String name : classNames(root)) {
+                    if (!isWanted.test(name))
+                        continue;
 
-        List<Class<?>> classes = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (Path root : roots) {
-            for (String name : classNames(root)) {
-                if (!isWanted.test(name))
-                    continue;
-
-                if (seen.add(name))
-                    load(name, loader, skipped).ifPresent(classes::add);
-                else
-                    skipped.addRepeated(name);
+                    if (seen.add(name)) {
+                        load(name, loader, skipped).ifPresent(found -> {
+                            loaded.add(name);
+                            classes.add(found);
+                        });
+                    } else if (loaded.contains(name)) {
+                        skipped.addRepeated(name);
+                    }
+                }
             }
-        }
 
-        return classes;
+            return new Resolved(classes, loader);
+        } catch (Throwable e) {
+            try {
+                loader.close();
+            } catch (IOException cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
+        }
     }
 
     private static URL[] urls(List<Path> roots, List<Path> libraries) throws MalformedURLException {
@@ -67,7 +107,7 @@ public class ClassResolver {
             boolean isUnnamed = found.isAnonymousClass() || found.isLocalClass()
                     || found.isSynthetic();
             return isUnnamed ? Optional.empty() : Optional.of(found);
-        } catch (ClassNotFoundException | LinkageError e) {
+        } catch (ClassNotFoundException | LinkageError | InternalError e) {
             skipped.add(name, e);
             return Optional.empty();
         }
@@ -79,7 +119,7 @@ public class ClassResolver {
 
         try (FileSystem jar = FileSystems.newFileSystem(root)) {
             return classNamesUnder(jar.getPath("/"));
-        } catch (ProviderNotFoundException | ZipException e) {
+        } catch (ProviderNotFoundException | ZipException | ZipError e) {
             throw new IOException(root + " is not a readable JAR. Give a project folder, a folder"
                     + " with compiled classes, or a JAR.", e);
         }
@@ -87,7 +127,8 @@ public class ClassResolver {
 
     private static List<String> classNamesUnder(Path directory) throws IOException {
         try (Stream<Path> files = Files.walk(directory)) {
-            return files.map(file -> directory.relativize(file).toString())
+            return files.filter(Files::isRegularFile)
+                    .map(file -> directory.relativize(file).toString())
                     .filter(ClassResolver::isClassFile)
                     .map(ClassResolver::className)
                     .sorted()

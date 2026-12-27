@@ -51,6 +51,8 @@ public class LineDrawing {
 
     /** Draws a line and the new box at one of its ends, if both have room there. */
     boolean drawWithBox(Line line, String newBox, Rect place, boolean mayCross) {
+        if (boxes.containsKey(newBox))
+            throw new IllegalArgumentException("duplicate box id: " + newBox);
         // Tried without keeping anything, since most places cannot be reached.
         boolean startsThere = line.from().equals(newBox);
         Route route = startsThere ? router.find(place, box(line.to()), line, mayCross)
@@ -71,7 +73,12 @@ public class LineDrawing {
                 : segments.subList(0, segments.size() - 1);
         Rect near = box.grownBy(RoutingGrid.SPACING);
         return route.texts().anyMatch(text -> text.overlaps(box))
-                || others.stream().anyMatch(part -> part.surroundings(1).overlaps(near));
+                || others.stream().anyMatch(part -> touches(part, near));
+    }
+
+    private static boolean touches(Segment part, Rect near) {
+        return part.right() >= near.x() && near.right() >= part.left()
+                && part.bottom() >= near.y() && near.bottom() >= part.top();
     }
 
     boolean isClear(Rect rect) {
@@ -105,7 +112,8 @@ public class LineDrawing {
 
     int crossings(int number) {
         Route route = routes.get(number);
-        return routes.stream().mapToInt(other -> route.crossingsWith(other).size()).sum();
+        return routes.stream().filter(other -> other != route)
+                .mapToInt(other -> route.crossingsWith(other).size()).sum();
     }
 
     int crossings() {
@@ -124,7 +132,7 @@ public class LineDrawing {
      * @return whether it was better
      */
     boolean redraw(List<Integer> numbers) {
-        List<Route> before = List.copyOf(routes);
+        List<Route> before = numbers.stream().map(routes::get).toList();
         double oldCost = cost(numbers);
         numbers.forEach(number -> router.release(lines.get(number), routes.get(number)));
 
@@ -143,9 +151,10 @@ public class LineDrawing {
             return true;
 
         found.forEach(number -> router.release(lines.get(number), routes.get(number)));
-        for (int number : numbers) {
-            routes.set(number, before.get(number));
-            router.reserve(lines.get(number), before.get(number));
+        for (int i = 0; i < numbers.size(); i++) {
+            int number = numbers.get(i);
+            routes.set(number, before.get(i));
+            router.reserve(lines.get(number), before.get(i));
         }
         return false;
     }

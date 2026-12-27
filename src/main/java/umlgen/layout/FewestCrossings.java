@@ -28,6 +28,11 @@ public class FewestCrossings {
      * @param gap    least space between boxes
      */
     public static LineDrawing draw(LayoutInput input, List<Line> extras, int gap) {
+        if (gap < 0)
+            throw new IllegalArgumentException("gap cannot be negative: " + gap);
+        if (input.boxes().isEmpty())
+            return new LineDrawing(0, 0, Map.of());
+
         BoxGraph graph = new BoxGraph(input, extras);
         return IntStream.range(0, STARTS).parallel()
                 .mapToObj(seed -> shuffled(graph, gap, seed))

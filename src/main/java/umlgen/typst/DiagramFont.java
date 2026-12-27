@@ -34,14 +34,14 @@ public enum DiagramFont {
         String known = text.codePoints().filter(getFont()::canDisplay)
                 .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
                 .toString();
-        double knownWidth = getFont().deriveFont(MEASURED_SIZE)
-                .getStringBounds(known, EXACT).getWidth() * size / MEASURED_SIZE;
+        double knownWidth = getFont().getStringBounds(known, EXACT).getWidth()
+                * size / MEASURED_SIZE;
         // Another font will draw the unknown ones, so this assumes the widest they usually are.
         return unknown * size + knownWidth;
     }
 
     /** Writes the font files to a directory, for Typst to use. */
-    public static void copyTo(Path directory) throws IOException {
+    public static void copyTo(@NonNull Path directory) throws IOException {
         for (DiagramFont style : values()) {
             try (InputStream in = style.open()) {
                 Path target = directory.resolve(style.file);
@@ -52,7 +52,7 @@ public enum DiagramFont {
 
     private Font load() {
         try (InputStream in = open()) {
-            return Font.createFont(Font.TRUETYPE_FONT, in);
+            return Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(MEASURED_SIZE);
         } catch (IOException | FontFormatException e) {
             throw new IllegalStateException("could not load " + file, e);
         }

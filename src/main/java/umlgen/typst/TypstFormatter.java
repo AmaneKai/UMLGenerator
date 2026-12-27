@@ -2,6 +2,7 @@ package umlgen.typst;
 
 import java.util.*;
 
+import lombok.*;
 import lombok.experimental.*;
 
 import umlgen.layout.*;
@@ -10,7 +11,7 @@ import umlgen.model.*;
 /** Writes a class diagram as a Typst document that needs no packages, only the Inter font. */
 @UtilityClass
 public class TypstFormatter {
-    public static String format(ClassDiagram diagram, Theme theme) {
+    public static String format(@NonNull ClassDiagram diagram, @NonNull Theme theme) {
         Drawing drawing = GroupedDrawing.of(diagram);
         Layout layout = drawing.layout();
         StringBuilder document = new StringBuilder(TypstTemplate.of(theme, layout));
@@ -18,7 +19,8 @@ public class TypstFormatter {
         for (int i = 0; i < drawing.lines().size(); i++) {
             RelationLine line = drawing.lines().get(i);
             // Coordinates alone do not tell which line to change when correcting one by hand.
-            document.append("\n// ").append(texts.sentence(line.getRelation())).append('\n')
+            document.append("\n// ").append(TypstCode.comment(texts.sentence(line.getRelation())))
+                    .append('\n')
                     .append(line.typst(layout.routes().get(i), drawing.gaps(i)));
         }
 

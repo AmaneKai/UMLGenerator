@@ -14,6 +14,8 @@ public record Relation(@NonNull Kind kind, @NonNull ClassId from, @NonNull Class
     public Relation {
         if (kind.holdsOther() != (multiplicity != null))
             throw new IllegalArgumentException(kind + " cannot have multiplicity " + multiplicity);
+        if (kind.isToParent() && from.equals(to))
+            throw new IllegalArgumentException(from + " cannot have " + kind + " to itself");
     }
 
     public enum Kind {

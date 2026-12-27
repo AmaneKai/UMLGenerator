@@ -14,7 +14,8 @@ import umlgen.extract.Place.*;
 @RequiredArgsConstructor
 class CallInterpreter {
     private static final String CONSTRUCTOR = "<init>";
-    private static final String STREAMS = "java/util/stream/";
+    /** Library methods that return an independent copy rather than a live view. */
+    private static final Set<String> COPIES = Set.of("toArray", "clone");
     private static final String LAMBDAS = "java/lang/invoke/LambdaMetafactory";
     /** Which argument of the lambda factory is the method with the code. */
     private static final int LAMBDA_BODY = 1;
@@ -56,18 +57,20 @@ class CallInterpreter {
 
         Origins result = Origins.of(new Result(owner, call));
         values.forEach(value -> flow.move(value.places(), result.places()));
-        // A stream makes something new, but a list inside a map is still part of that map.
-        if (!isStatic && !call.owner.startsWith(STREAMS))
+        // A stream or copy makes something new, but a list inside a map is still part of that map.
+        if (!isStatic && !call.owner.startsWith("java/util/stream/")
+                && !COPIES.contains(call.name))
             flow.show(holder, result.places());
         return result;
     }
 
     /** A lambda or method reference, which stands for what it returns. */
     Origins function(InvokeDynamicInsnNode code, List<? extends Origins> captured) {
-        if (!code.bsm.getOwner().equals(LAMBDAS))
+        if (!code.bsm.getOwner().equals(LAMBDAS)
+                || code.bsmArgs == null || code.bsmArgs.length <= LAMBDA_BODY
+                || !(code.bsmArgs[LAMBDA_BODY] instanceof Handle body))
             return Origins.unknown(Type.getReturnType(code.desc).getSize());
 
-        Handle body = (Handle) code.bsmArgs[LAMBDA_BODY];
         LambdaInput input = new LambdaInput(owner, code);
         if (body.getTag() == Opcodes.H_NEWINVOKESPECIAL)
             return Origins.of(new Created(owner, body.getOwner(), code), input);
@@ -83,10 +86,16 @@ class CallInterpreter {
             places.add(input);
             return new Origins(places, 1);
         }
-        // Such as items::add
-        boolean isStoring = ProjectCode.isLibrary(body.getOwner()) && isStoring(body.getName());
-        if (isStoring && !captured.isEmpty())
-            flow.add(Set.of(input), captured.get(0).places());
+        // Such as items::add or map::get
+        if (ProjectCode.isLibrary(body.getOwner()) && !captured.isEmpty()) {
+            if (isStoring(body.getName())) {
+                flow.add(Set.of(input), captured.get(0).places());
+            } else {
+                Set<Place> places = new HashSet<>(captured.get(0).places());
+                places.add(input);
+                return new Origins(places, 1);
+            }
+        }
 
         return Origins.of(input);
     }
@@ -94,9 +103,14 @@ class CallInterpreter {
     /** @param rest where the arguments come from that are not among the values */
     private void pass(String target, String called, String descriptor, boolean isStatic,
                       List<? extends Origins> values, Set<Place> rest) {
-        // The object itself comes first, both among the values and the local variables.
-        int number = isStatic ? 0 : 1;
-        int local = number;
+        int number = 0;
+        int local = 0;
+        if (!isStatic) {
+            Set<Place> receiver = Set.of(new Parameter(target, called, 0));
+            flow.show(!values.isEmpty() ? values.get(0).places() : rest, receiver);
+            number = 1;
+            local = 1;
+        }
         for (Type type : Type.getArgumentTypes(descriptor)) {
             Set<Place> parameter = Set.of(new Parameter(target, called, local));
             if (number < values.size()) {
@@ -112,7 +126,8 @@ class CallInterpreter {
 
     private static Set<Place> returnedBy(Set<String> targets, String called) {
         return targets.stream()
-                .map(target -> new Returned(target, called)).collect(Collectors.toSet());
+                .map(target -> new Returned(target, called))
+                .collect(Collectors.toCollection(HashSet::new));
     }
 
     private static boolean isStoring(String name) {

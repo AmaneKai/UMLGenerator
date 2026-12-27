@@ -75,6 +75,25 @@ class CompiledClassesTest {
         assertEquals(List.of(jar), CompiledClasses.locate(jar));
     }
 
+    @Test
+    void skipsNestedMetaInfAndSubmoduleTestsAndWalksUpFromPackageSubfolder() throws IOException {
+        Path app = folder("out/production/app");
+        Path metaInf = folder("out/production/app/META-INF/versions/17");
+        Path submoduleTest = folder("sub/out/test/app");
+        Path classRel = Path.of(CompiledClasses.class.getName().replace('.', '/') + ".class");
+        for (Path root : List.of(app, metaInf, submoduleTest)) {
+            Files.createDirectories(root.resolve(classRel).getParent());
+            try (InputStream compiled = CompiledClasses.class
+                    .getResourceAsStream("CompiledClasses.class")) {
+                Files.copy(compiled, root.resolve(classRel));
+            }
+        }
+        assertEquals(List.of(app), ClassFolders.in(project));
+        // Pointing at a package subfolder walks up to the class root.
+        Path subpackage = app.resolve("umlgen/extract");
+        assertEquals(List.of(app), CompiledClasses.locate(subpackage));
+    }
+
     private static String messageFor(Path project) {
         return assertThrows(IOException.class, () -> CompiledClasses.locate(project)).getMessage();
     }

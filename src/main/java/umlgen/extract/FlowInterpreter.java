@@ -41,8 +41,7 @@ class FlowInterpreter extends Interpreter<Origins> {
 
     @Override
     public Origins newParameterValue(boolean isInstanceMethod, int local, Type type) {
-        boolean isThis = isInstanceMethod && local == 0;
-        return isThis || !Origins.isObject(type) ? newValue(type)
+        return !Origins.isObject(type) ? newValue(type)
                 : Origins.of(new Parameter(owner, method, local));
     }
 

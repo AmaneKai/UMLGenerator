@@ -39,6 +39,13 @@ class PagePackerTest {
     @Test
     void anEmptyListGivesAnEmptyPage() {
         assertEquals(new Layout(0, 0, List.of(), List.of()), PagePacker.pack(List.of(), 0));
+        assertEquals(new Layout(0, 0, List.of(), List.of()), PagePacker.packBoxes(List.of(), 0));
+    }
+
+    @Test
+    void packBoxesRespectsLeastWidthWithoutOvershootingMargin() {
+        Layout page = PagePacker.packBoxes(Collections.nCopies(6, new Size(100, 40)), 500);
+        assertTrue(page.width() <= 500, "width " + page.width() + " exceeded leastWidth 500");
     }
 
     private static boolean overlap(Rect box, Rect other) {

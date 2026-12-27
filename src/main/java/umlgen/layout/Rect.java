@@ -33,10 +33,4 @@ public record Rect(double x, double y, double width, double height) {
         double vertical = Math.max(y - other.bottom(), other.y - bottom());
         return Math.max(0, horizontal) + Math.max(0, vertical);
     }
-
-    /** Horizontal plus vertical distance between the centers. */
-    double centerDistanceTo(Rect other) {
-        return Math.abs(x + width / 2 - other.x - other.width / 2)
-                + Math.abs(y + height / 2 - other.y - other.height / 2);
-    }
 }

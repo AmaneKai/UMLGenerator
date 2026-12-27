@@ -61,7 +61,7 @@ class Options {
         switch (argument) {
             case "-h", "--help" -> showHelp = true;
             case "--dependencies" -> dependencies = parseDependencies(value(argument, remaining));
-            case "--package" -> packages.addAll(List.of(value(argument, remaining).split(",")));
+            case "--package" -> addPackages(value(argument, remaining));
             case "--hide-methods" -> hideMethods = true;
             case "--dark" -> theme = Theme.DARK;
             case "--out" -> out = Path.of(value(argument, remaining));
@@ -73,6 +73,17 @@ class Options {
                 roots.add(Path.of(argument));
             }
         }
+    }
+
+    private void addPackages(String value) {
+        List<String> added = Arrays.stream(value.split(","))
+                .map(String::strip)
+                .filter(name -> !name.isEmpty())
+                .toList();
+        if (added.isEmpty())
+            throw new IllegalArgumentException("--package needs at least one package name");
+
+        packages.addAll(added);
     }
 
     private static String value(String option, Iterator<String> remaining) {

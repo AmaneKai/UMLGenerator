@@ -21,15 +21,21 @@ class RelationFinder {
 
     /** Only finds relations to the known classes. */
     static List<Relation> find(Class<?> source, Set<Class<?>> known, KeptObjects kept) {
-        BytecodeReferences.References references = BytecodeReferences.of(source);
+        Set<ClassId> knownIds = known.stream().map(ClassId::of).collect(Collectors.toSet());
+        return find(source, known, knownIds, kept, BytecodeReferences.of(source));
+    }
+
+    static List<Relation> find(Class<?> source, Set<Class<?>> known, Set<ClassId> knownIds,
+                               KeptObjects kept, BytecodeReferences.References references) {
         List<Relation> relations = new ArrayList<>(parents(source, known));
         relations.addAll(held(source, known, kept));
 
         // A stronger relationship already implies the class is used.
         Set<ClassId> related = relations.stream().map(Relation::to).collect(Collectors.toSet());
         related.add(ClassId.of(source));
-        known.stream().map(ClassId::of).sorted()
-                .filter(id -> references.mentioned().contains(id) && !related.contains(id))
+        references.mentioned().stream()
+                .filter(id -> knownIds.contains(id) && !related.contains(id))
+                .sorted()
                 .map(id -> new Relation(Relation.Kind.DEPENDENCY, ClassId.of(source), id, null))
                 .forEach(relations::add);
         return relations;
@@ -63,12 +69,13 @@ class RelationFinder {
             if (field.isSynthetic() || field.isEnumConstant())
                 continue;
 
-            Map<Class<?>, Multiplicity> targets = new LinkedHashMap<>();
-            collectTargets(field.getGenericType(), Multiplicity.ONE, known, targets);
-            targets.forEach((target, multiplicity) -> held
+            Map<Class<?>, Set<Multiplicity>> targets = new LinkedHashMap<>();
+            collectTargets(field.getGenericType(), Multiplicity.ONE, known, targets,
+                    new HashSet<>());
+            targets.forEach((target, multiplicities) -> multiplicities.forEach(multiplicity -> held
                     .computeIfAbsent(target, key -> new EnumMap<>(Multiplicity.class))
                     .merge(multiplicity, isMadeFor(field, target, multiplicity, kept),
-                            Boolean::logicalOr));
+                            Boolean::logicalOr)));
         }
 
         List<Relation> relations = new ArrayList<>();
@@ -96,34 +103,39 @@ class RelationFinder {
 
     /** Finds the known classes a type mentions, so that {@code List<Order>} leads to Order. */
     private static void collectTargets(Type type, Multiplicity multiplicity, Set<Class<?>> known,
-                                       Map<Class<?>, Multiplicity> targets) {
+                                       Map<Class<?>, Set<Multiplicity>> targets,
+                                       Set<TypeVariable<?>> visited) {
         if (type instanceof Class<?> plain && plain.isArray()) {
-            collectTargets(plain.getComponentType(), Multiplicity.MANY, known, targets);
+            collectTargets(plain.getComponentType(), Multiplicity.MANY, known, targets, visited);
         } else if (type instanceof Class<?> plain && known.contains(plain)) {
-            targets.putIfAbsent(plain, multiplicity);
+            targets.computeIfAbsent(plain, ignored -> EnumSet.noneOf(Multiplicity.class))
+                    .add(multiplicity);
         } else if (type instanceof GenericArrayType array) {
-            collectTargets(array.getGenericComponentType(), Multiplicity.MANY, known, targets);
+            collectTargets(array.getGenericComponentType(), Multiplicity.MANY, known, targets,
+                    visited);
         } else if (type instanceof TypeVariable<?> variable) {
-            // Such as T extends Shape. Generic bounds could lead back to the variable.
-            Arrays.stream(variable.getBounds()).filter(Class.class::isInstance)
-                    .forEach(bound -> collectTargets(bound, multiplicity, known, targets));
+            if (visited.add(variable)) {
+                for (Type bound : variable.getBounds())
+                    collectTargets(bound, multiplicity, known, targets, visited);
+                visited.remove(variable);
+            }
         } else if (type instanceof WildcardType wildcard) {
             for (Type bound : wildcard.getLowerBounds()) {
-                collectTargets(bound, multiplicity, known, targets);
+                collectTargets(bound, multiplicity, known, targets, visited);
             }
             for (Type bound : wildcard.getUpperBounds()) {
-                collectTargets(bound, multiplicity, known, targets);
+                collectTargets(bound, multiplicity, known, targets, visited);
             }
         } else if (type instanceof ParameterizedType generic) {
             Class<?> container = (Class<?>) generic.getRawType();
-            collectTargets(container, multiplicity, known, targets);
+            collectTargets(container, multiplicity, known, targets, visited);
             Multiplicity inside = multiplicityInside(container, multiplicity);
             Type[] arguments = generic.getActualTypeArguments();
             for (int i = 0; i < arguments.length; i++) {
                 boolean isHeld = known.contains(container) ? holds(container, i)
                         : !isOnlyAbout(container);
                 if (isHeld)
-                    collectTargets(arguments[i], inside, known, targets);
+                    collectTargets(arguments[i], inside, known, targets, visited);
             }
         }
     }
@@ -143,7 +155,7 @@ class RelationFinder {
     private static boolean isListOf(Type type, List<TypeVariable<?>> parameters) {
         return type instanceof ParameterizedType generic
                 && Iterable.class.isAssignableFrom((Class<?>) generic.getRawType())
-                && parameters.contains(generic.getActualTypeArguments()[0]);
+                && Arrays.stream(generic.getActualTypeArguments()).anyMatch(parameters::contains);
     }
 
     /** Whether it gives the object at a position, such as {@code getElementAt(int)} in Swing. */
@@ -163,10 +175,24 @@ class RelationFinder {
      * with a single field {@code V value}, the E only says what the id is for.
      */
     private static boolean holds(Class<?> container, int parameter) {
-        TypeVariable<?> variable = container.getTypeParameters()[parameter];
-        Stream<Type> held = Stream.concat(Stream.ofNullable(container.getGenericSuperclass()),
+        TypeVariable<?>[] parameters = container.getTypeParameters();
+        if (parameter < 0 || parameter >= parameters.length)
+            return false;
+
+        TypeVariable<?> variable = parameters[parameter];
+        Stream<Type> supertypes = Stream.concat(
+                Stream.ofNullable(container.getGenericSuperclass()),
+                Arrays.stream(container.getGenericInterfaces())
+                        .filter(RelationFinder::isCollectionInterface));
+        Stream<Type> held = Stream.concat(supertypes,
                 Arrays.stream(container.getDeclaredFields()).map(Field::getGenericType));
         return held.anyMatch(type -> mentions(type, variable));
+    }
+
+    private static boolean isCollectionInterface(Type type) {
+        return type instanceof ParameterizedType generic
+                && generic.getRawType() instanceof Class<?> raw
+                && (Iterable.class.isAssignableFrom(raw) || Map.class.isAssignableFrom(raw));
     }
 
     private static boolean mentions(Type type, TypeVariable<?> variable) {

@@ -128,9 +128,9 @@ class LayoutParts {
 
         int last = points.size() - 1;
         int endPart = find(parts.points()[last]);
-        addSmall(Port.of(points.get(0), points.get(1)).headSpace(), find(parts.points()[0]));
+        addSmall(Port.headSpace(points.get(0), points.get(1)), find(parts.points()[0]));
         if (!route.joins())
-            addSmall(Port.of(points.get(last), points.get(last - 1)).headSpace(), endPart);
+            addSmall(Port.headSpace(points.get(last), points.get(last - 1)), endPart);
         addSmall(route.end(), endPart);
         addSmall(route.label(), find(parts.label()));
     }

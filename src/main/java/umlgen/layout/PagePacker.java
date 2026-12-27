@@ -10,6 +10,9 @@ import lombok.experimental.*;
 public class PagePacker {
     /** Boxes without any lines, in the given order. */
     public static Layout packBoxes(List<Size> sizes, double leastWidth) {
+        if (sizes.isEmpty())
+            return new Layout(0, 0, List.of(), List.of());
+
         int margin = Layout.PAGE_MARGIN;
         // With space on two sides only, so that it is not doubled between them.
         Layout packed = pack(sizes.stream().map(size -> {
@@ -17,7 +20,7 @@ public class PagePacker {
             double height = RoutingGrid.roundUp(size.height());
             return new Layout(margin + width, margin + height,
                     List.of(new Rect(margin, margin, width, height)), List.of());
-        }).toList(), leastWidth);
+        }).toList(), Math.max(0, leastWidth - margin));
         return new Layout(packed.width() + margin, packed.height() + margin, packed.boxes(),
                 packed.routes());
     }
@@ -38,14 +41,35 @@ public class PagePacker {
             firstRow += parts.get(number).width();
             if (firstRow > narrowest) rowWidths.add(firstRow);
         }
-        return rowWidths.stream().map(width -> inRows(parts, order, width))
-                .min(Comparator.comparingDouble(PagePacker::squaredDiagonal))
+        double bestWidth = rowWidths.stream()
+                .min(Comparator.comparingDouble(width ->
+                        squaredDiagonal(rowSize(parts, order, width))))
                 .orElseThrow();
+        return inRows(parts, order, bestWidth);
     }
 
     /** Lowest for a page that is small and also not much longer than wide, or the reverse. */
-    private static double squaredDiagonal(Layout page) {
+    private static double squaredDiagonal(Size page) {
         return page.width() * page.width() + page.height() * page.height();
+    }
+
+    private static Size rowSize(List<Layout> parts, List<Integer> order, double rowWidth) {
+        double x = 0;
+        double y = 0;
+        double rowHeight = 0;
+        double width = 0;
+        for (int number : order) {
+            Layout part = parts.get(number);
+            if (x + part.width() > rowWidth) {
+                x = 0;
+                y += rowHeight;
+                rowHeight = 0;
+            }
+            x += part.width();
+            width = Math.max(width, x);
+            rowHeight = Math.max(rowHeight, part.height());
+        }
+        return new Size(width, y + rowHeight);
     }
 
     private static Layout inRows(List<Layout> parts, List<Integer> order, double rowWidth) {
